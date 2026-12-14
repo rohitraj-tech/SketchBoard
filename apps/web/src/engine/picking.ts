@@ -42,7 +42,12 @@ let measure: CanvasRenderingContext2D | null = null;
 function localBox(s: Shape): Box {
   if (s.kind === 'pencil' || s.kind === 'eraser') return extent(s.points);
   if (s.kind === 'arrow')
-    return extent([s.start, s.end, ...arrowWings(s.start, s.end, s.style?.width ?? 2)]);
+    return extent([
+      s.start,
+      ...(s.route ?? []),
+      s.end,
+      ...arrowWings(s.route?.at(-1) ?? s.start, s.end, s.style?.width ?? 2),
+    ]);
   if (s.kind === 'text') {
     measure ??= document.createElement('canvas').getContext('2d');
     if (!measure) throw Error('Cannot measure text selection bounds.');
@@ -78,11 +83,13 @@ function matches(s: Shape, world: Point, tolerance: number) {
   switch (s.kind) {
     case 'line':
       return near(s.start, s.end);
-    case 'arrow':
+    case 'arrow': {
+      const points = [s.start, ...(s.route ?? []), s.end];
       return (
-        near(s.start, s.end) ||
-        arrowWings(s.start, s.end, s.style?.width ?? 2).some((w) => near(s.end, w))
+        points.slice(1).some((v, i) => near(points[i]!, v)) ||
+        arrowWings(points.at(-2)!, s.end, s.style?.width ?? 2).some((w) => near(s.end, w))
       );
+    }
     case 'pencil':
     case 'eraser':
       return s.points.some((v, i) => near(s.points[i - 1] ?? v, v));

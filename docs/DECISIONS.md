@@ -61,3 +61,7 @@ The server validates `NODE_ENV` and `PORT` using Zod during startup. Invalid con
 ### Deferred integrations
 
 MongoDB, Socket.IO, and IndexedDB are intentionally not installed in Part 1. Their addition before persistence and real-time features exist would increase dependency and security surface without providing behavior.
+
+# Part 11 — Diagram Doctor
+
+Use opt-in semantic rules and conservative geometry heuristics because diagrams do not encode user intent. An inspection is read-only; a correction must be explicitly applied against its original snapshot. Preserve obstacle-aware routes as local arrow waypoints so canvas, export and collaboration share the same serializable representation. Search is bounded and may decline to suggest a route. Multi-element collaborative corrections retain the existing per-element operation semantics.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { SafePanel } from './safe/SafePanel';
 import { SafeSession } from './safe/session';
 import { DrawingCanvas } from './DrawingCanvas';
+import { DoctorPanel } from './doctor/DoctorPanel';
 import { useNavigation } from './useNavigation';
 import { editorKey, maxZoom, minZoom } from './engine/navigation';
 import { gridStep } from './engine/snapping';
@@ -338,6 +339,13 @@ function Editor({ session }: { session: SafeSession }) {
         edit={edit}
         notify={setCount}
         port={port}
+      />
+      <DoctorPanel
+        scene={board.scene}
+        camera={camera}
+        panel={panel}
+        apply={edit}
+        disabled={safe.locked}
       />
       <aside className="inspector surface" hidden={!panel} aria-label="Properties">
         <div className="section-head">

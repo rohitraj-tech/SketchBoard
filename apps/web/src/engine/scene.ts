@@ -9,7 +9,8 @@ export interface InkStyle {
 }
 export const defaultInk: InkStyle = { stroke: '#644798', fill: '#b5a2ed', opacity: 1, width: 2 };
 type Geometry =
-  | { kind: 'rectangle' | 'ellipse' | 'diamond' | 'line' | 'arrow' }
+  | { kind: 'rectangle' | 'ellipse' | 'diamond' | 'line' }
+  | { kind: 'arrow'; route?: readonly Point[] }
   | { kind: 'text'; text: string }
   | { kind: 'pencil' | 'eraser'; points: readonly Point[] };
 export type ShapeKind = Geometry['kind'];

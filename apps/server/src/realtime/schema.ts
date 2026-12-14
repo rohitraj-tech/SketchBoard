@@ -31,6 +31,7 @@ const element = z.discriminatedUnion('kind', [
     .object({
       ...base,
       kind: z.literal('arrow'),
+      route: z.array(point).max(512).optional(),
       anchors: z.object({ start: anchor.optional(), end: anchor.optional() }).strict().optional(),
     })
     .strict(),

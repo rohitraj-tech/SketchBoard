@@ -70,6 +70,16 @@ export function resolve(elements: readonly Shape[]): Scene {
         if (target) next[key] = mapPoint(target.matrix ?? identity, anchor.local);
         else delete next.anchors[key];
       }
+      // A route is tied to its original endpoints. Discard stale waypoints when an anchor moves.
+      if (
+        next.kind === 'arrow' &&
+        next.route &&
+        (next.start.x !== s.start.x ||
+          next.start.y !== s.start.y ||
+          next.end.x !== s.end.x ||
+          next.end.y !== s.end.y)
+      )
+        delete next.route;
       return next;
     }),
   };
@@ -83,7 +93,15 @@ export function transform(scene: Scene, ids: ReadonlySet<string>, matrix: Matrix
       const anchors = { ...s.anchors };
       for (const key of ['start', 'end'] as const)
         if (!ids.has(anchors[key]?.id ?? '')) delete anchors[key];
-      return { ...s, start: mapPoint(matrix, s.start), end: mapPoint(matrix, s.end), anchors };
+      return {
+        ...s,
+        start: mapPoint(matrix, s.start),
+        end: mapPoint(matrix, s.end),
+        anchors,
+        ...(s.kind === 'arrow' && s.route
+          ? { route: s.route.map((p) => mapPoint(matrix, p)) }
+          : {}),
+      };
     }),
   );
 }

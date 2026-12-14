@@ -61,3 +61,9 @@ Local verification passed for formatting, lint, strict typechecking, both produc
 ## Part 2 — Whiteboard interface
 
 The local workspace includes a selectable strategy map, contextual properties, undo/redo, zoom, theme controls and keyboard help. Browser tests exercise desktop, tablet and phone layouts at 1440, 768 and 320 pixels wide. Collaboration and drawing tools remain unavailable.
+
+# Part 11 — Diagram Doctor
+
+Added local deterministic diagram inspection, conservative diagnostics, review previews, explicit undoable corrections and bounded obstacle-aware arrow routing. See [DIAGRAM_DOCTOR.md](DIAGRAM_DOCTOR.md) for limitations and measurements. The 16 synthetic labeled fixtures yielded 9 true positives, 0 false positives and 0 false negatives. Manual correction time and the requested user-study improvement remain TBD: no user study was conducted.
+
+Verification passed: formatting, lint, strict typechecking, production builds, 70 unit and integration tests, and 47 Chrome browser tests, including read-only inspection, previews, apply, ignore and undo.

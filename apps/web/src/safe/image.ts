@@ -41,8 +41,9 @@ function mark(s: Shape) {
           : `<polyline fill="none" points="${s.points.map((p) => p.x + ',' + p.y).join(' ')}"/>`;
       break;
     default: {
-      const wings = kind === 'arrow' ? arrowWings(a, b, w) : [];
-      body = `<path fill="none" d="M${a.x} ${a.y} L${b.x} ${b.y} ${wings.map((p) => 'M' + b.x + ' ' + b.y + ' L' + p.x + ' ' + p.y).join(' ')}"/>`;
+      const route = s.kind === 'arrow' ? (s.route ?? []) : [];
+      const wings = kind === 'arrow' ? arrowWings(route.at(-1) ?? a, b, w) : [];
+      body = `<path fill="none" d="M${a.x} ${a.y} ${route.map((p) => 'L' + p.x + ' ' + p.y).join(' ')} L${b.x} ${b.y} ${wings.map((p) => 'M' + b.x + ' ' + b.y + ' L' + p.x + ' ' + p.y).join(' ')}"/>`;
     }
   }
   return `<g transform="matrix(${(s.matrix ?? identity).join(' ')})" opacity="${style.opacity}" fill="${style.fill}" stroke="${stroke}" stroke-width="${w}">${body}</g>`;

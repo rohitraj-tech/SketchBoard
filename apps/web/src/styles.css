@@ -1,4 +1,94 @@
 @import 'tailwindcss';
+.doctor-launch {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  bottom: 72px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: var(--shadow);
+}
+.doctor-highlights {
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.doctor-highlights span {
+  position: absolute;
+  border: 2px dashed #e65368;
+  border-radius: 4px;
+  min-width: 6px;
+  min-height: 6px;
+}
+dialog.doctor-dialog {
+  width: min(760px, 94vw);
+  max-height: 88dvh;
+  padding: 0;
+  overflow: auto;
+}
+.doctor-dialog .section-head {
+  justify-content: space-between;
+}
+.doctor-body {
+  padding: 18px;
+}
+.doctor-body > p,
+.doctor-body section p {
+  margin: 9px 0;
+  color: var(--muted);
+}
+.doctor-body button {
+  background: var(--soft);
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin: 5px;
+  font-size: 12px;
+}
+.doctor-body button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.doctor-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.doctor-list {
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+}
+.doctor-list button {
+  text-align: left;
+}
+.doctor-list button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.doctor-previews {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.doctor-previews figure {
+  margin: 0;
+}
+.doctor-previews canvas {
+  width: min(300px, 38vw);
+  height: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.doctor-previews figcaption {
+  font-size: 12px;
+  color: var(--muted);
+}
 @media (max-width: 600px) {
   .studio .team [role='status'] {
     display: inline;

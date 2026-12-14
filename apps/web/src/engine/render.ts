@@ -69,9 +69,15 @@ function draw(ctx: CanvasRenderingContext2D, shape: Draft, dark: boolean, previe
   ctx.beginPath();
   if (kind === 'line' || kind === 'arrow') {
     ctx.moveTo(start.x, start.y);
+    if (shape.kind === 'arrow')
+      for (const waypoint of shape.route ?? []) ctx.lineTo(waypoint.x, waypoint.y);
     ctx.lineTo(end.x, end.y);
     if (kind === 'arrow')
-      for (const wing of arrowWings(start, end, style.width)) {
+      for (const wing of arrowWings(
+        shape.kind === 'arrow' ? (shape.route?.at(-1) ?? start) : start,
+        end,
+        style.width,
+      )) {
         ctx.moveTo(end.x, end.y);
         ctx.lineTo(wing.x, wing.y);
       }

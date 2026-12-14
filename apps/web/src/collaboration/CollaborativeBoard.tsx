@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DrawingCanvas } from '../DrawingCanvas';
+import { DoctorPanel } from '../doctor/DoctorPanel';
 import { Control } from '../Control';
 import { ToolProperties } from '../ToolProperties';
 import { useNavigation } from '../useNavigation';
@@ -178,6 +179,13 @@ function BoardEditor({ session, onClose }: { session: Collaboration; onClose: ()
         edit={edit}
         notify={setCount}
         port={port}
+      />
+      <DoctorPanel
+        scene={state.scene}
+        camera={camera}
+        panel={true}
+        apply={edit}
+        disabled={!writable || state.pending > 0}
       />
       <div className="viewport cursors" data-panel="true" aria-hidden="true">
         {state.cursors
