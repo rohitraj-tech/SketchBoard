@@ -1,5 +1,7 @@
 import { bindInput, type Tool } from './input';
-import { render, scheduler, type Draft } from './render';
+import { render, scheduler } from './render';
+import type { Draft } from './scene';
+import type { ToolSettings } from './gesture';
 import { emptyScene, type Scene } from './scene';
 import { screenToWorld, type Viewport } from './viewport';
 
@@ -49,8 +51,8 @@ export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) =>
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
-    update(next: Scene, zoom: number, tool: Tool, night: boolean) {
-      input.setTool(tool);
+    update(next: Scene, zoom: number, tool: Tool, night: boolean, settings: ToolSettings) {
+      input.setTool(tool, settings);
       if (next === scene && zoom === view.zoom && night === dark) return;
       if (next !== scene || zoom !== view.zoom) input.cancel();
       scene = next;

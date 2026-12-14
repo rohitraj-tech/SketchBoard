@@ -1,5 +1,11 @@
 # Engineering Decisions
 
+## Part 4
+
+All tools share the captured-pointer lifecycle. Each drag snapshots its style at pointer down. Pencil and eraser keep ordered world-space samples, including coalesced pen events, in the active draft. Only pointer up can append a scene record. Escape, pointer cancellation and lost capture discard the draft.
+
+Eraser records a stroke mask at its position in scene order. Replaying the mask removes earlier canvas ink wherever the path passes, preserves later marks and lets undo restore the original drawing. The starter map remains a separate HTML layer. Text placement uses a single-line Properties input so the same capture and cancellation rules apply to labels.
+
 ## Part 3
 
 The drawing engine lives in `apps/web/src/engine`. Versioned scene snapshots store ordered shape records with stable IDs and world-space endpoints. Undo reuses snapshots, while pointer movement updates a private draft and requests one animation frame. The renderer replays the committed records followed by the draft. The React adapter supplies snapshots, zoom and theme, and disposes the native engine when the canvas unmounts.

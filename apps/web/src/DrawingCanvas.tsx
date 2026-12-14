@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { mountCanvas } from './engine/canvas';
 import type { Tool } from './engine/input';
 import type { Scene } from './engine/scene';
-import type { Draft } from './engine/render';
+import type { Draft } from './engine/scene';
+import type { ToolSettings } from './engine/gesture';
 
 /** React supplies document snapshots. Native pointer previews and frame scheduling stay inside the engine. */
 export function DrawingCanvas({
@@ -12,6 +13,7 @@ export function DrawingCanvas({
   dark,
   panel,
   onCommit,
+  settings,
 }: {
   scene: Scene;
   zoom: number;
@@ -19,6 +21,7 @@ export function DrawingCanvas({
   dark: boolean;
   panel: boolean;
   onCommit: (draft: Draft) => void;
+  settings: ToolSettings;
 }) {
   const element = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof mountCanvas> | null>(null);
@@ -32,8 +35,8 @@ export function DrawingCanvas({
     };
   }, [onCommit]);
   useLayoutEffect(() => {
-    engine.current?.update(scene, zoom / 100, tool, dark);
-  }, [scene, zoom, tool, dark, onCommit]);
+    engine.current?.update(scene, zoom / 100, tool, dark, settings);
+  }, [scene, zoom, tool, dark, onCommit, settings]);
   return (
     <div className="viewport drawing-layer" data-panel={panel}>
       <canvas aria-label="Shape drawing surface" ref={element} data-drawing={tool !== 'select'} />

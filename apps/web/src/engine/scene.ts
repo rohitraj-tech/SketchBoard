@@ -1,14 +1,25 @@
 import type { Point } from './geometry';
 
-export type ShapeKind = 'rectangle' | 'ellipse' | 'line';
+export interface InkStyle {
+  stroke: string;
+  fill: string;
+  opacity: number;
+  width: number;
+}
+export const defaultInk: InkStyle = { stroke: '#644798', fill: '#b5a2ed', opacity: 1, width: 2 };
+type Geometry =
+  | { kind: 'rectangle' | 'ellipse' | 'diamond' | 'line' | 'arrow' }
+  | { kind: 'text'; text: string }
+  | { kind: 'pencil' | 'eraser'; points: readonly Point[] };
+export type ShapeKind = Geometry['kind'];
 
 /** Store geometry, not raster pixels: zoom, serialization and undo can replay the same document at any resolution. */
-export interface Shape {
-  readonly id: string;
-  readonly kind: ShapeKind;
+export type Draft = Geometry & {
+  readonly style?: InkStyle;
   readonly start: Point;
   readonly end: Point;
-}
+};
+export type Shape = Draft & { readonly id: string };
 export interface Scene {
   readonly version: 1;
   readonly elements: readonly Shape[];

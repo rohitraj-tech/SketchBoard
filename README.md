@@ -1,6 +1,8 @@
 # SketchBoard
 
-SketchBoard opens a local whiteboard with a selectable launch strategy map. Use Select to inspect a map node, or choose Rectangle, Ellipse, or Line and drag on the canvas. Release to commit a shape, or press Escape during the drag to discard it. The application menu can clear the canvas, restore the starter map, or load a three-shape sample. Undo and redo apply to these edits. Zoom uses the centre of the drawing surface as its origin. Edits last for the current session.
+SketchBoard opens a local whiteboard with a selectable launch strategy map. Choose Rectangle, Ellipse, Diamond, Line, Arrow, or Pencil and drag to draw. For Text, enter a single-line label in Properties and click or drag to place it. Eraser removes ink along its path. Release to commit one edit, or press Escape during the drag to discard it. Undo and redo work for all eight tools.
+
+Properties controls the next mark's stroke color, fill for closed shapes, width and opacity. A pencil tap makes a dot. The application menu can clear the canvas, restore the starter map, or load a three-shape sample. Edits last for the current session.
 
 ## Prerequisites
 

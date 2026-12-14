@@ -1,4 +1,20 @@
 @import 'tailwindcss';
+.tool-fields {
+  display: grid;
+  gap: 10px;
+}
+.tool-fields label {
+  display: grid;
+  gap: 4px;
+}
+.tool-fields input[type='color'] {
+  height: 30px;
+}
+@media (max-width: 380px) {
+  .studio .toolbar .control {
+    width: 29px;
+  }
+}
 .drawing-layer {
   pointer-events: none;
   overflow: hidden;

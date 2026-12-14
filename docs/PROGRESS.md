@@ -1,5 +1,11 @@
 # Progress
 
+## Part 4 — Core drawing tools
+
+Rectangle, ellipse, diamond, line, arrow, pencil, text and eraser support captured drag previews, cancellation and a single undoable release. The inspector controls mark styling and label content. All edits remain local.
+
+Local lint, strict typechecking, production builds, ten Vitest tests and seven Chrome browser tests passed. Coverage includes reverse and degenerate geometry, short arrowheads, ordered freehand samples, styled pixels, eraser cancellation, undo and drawing at 110% zoom.
+
 ## Part 3 — Native Canvas 2D drawing engine
 
 Rectangle, ellipse and line drawing now use a versioned scene, pointer capture and a dirty-frame scheduler. Completed drags enter board history. The application menu includes a reproducible shape sample.

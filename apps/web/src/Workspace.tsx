@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrawingCanvas } from './DrawingCanvas';
 import type { Tool } from './engine/input';
-import type { Draft } from './engine/render';
+import { defaultInk, type Draft } from './engine/scene';
+import { ToolProperties } from './ToolProperties';
 import { emptyScene, sampleScene } from './engine/scene';
 import {
   ArrowUpRight,
   Circle,
   CircleHelp,
   Diamond,
+  Eraser,
   Grid2X2,
   Keyboard,
   Layers3,
@@ -31,18 +33,12 @@ import { Diagram } from './Diagram';
 import { Control } from './Control';
 import { branches, useBoard } from './useBoard';
 
-const unavailableTools = [
-  [Diamond, 'Diamond'],
-  [ArrowUpRight, 'Arrow'],
-  [PenLine, 'Pencil'],
-  [Type, 'Text'],
-] as const;
-
 /** Compose document controls around a scrollable viewport. Native dialogs manage focus and Escape. */
 export default function Workspace() {
   const [history, dispatch] = useBoard();
   const board = history.present;
   const [tool, setTool] = useState<Tool>('select');
+  const [settings, setSettings] = useState({ ink: defaultInk, text: 'Text' });
   const commit = useCallback(
     (draft: Draft) => dispatch({ type: 'draw', shape: { ...draft, id: crypto.randomUUID() } }),
     [dispatch],
@@ -182,6 +178,11 @@ export default function Workspace() {
             [Square, 'Rectangle', 'rectangle'],
             [Circle, 'Ellipse', 'ellipse'],
             [Minus, 'Line', 'line'],
+            [Diamond, 'Diamond', 'diamond'],
+            [ArrowUpRight, 'Arrow', 'arrow'],
+            [PenLine, 'Pencil', 'pencil'],
+            [Type, 'Text', 'text'],
+            [Eraser, 'Eraser', 'eraser'],
           ] as const
         ).map(([Icon, label, kind]) => (
           <Control
@@ -190,14 +191,10 @@ export default function Workspace() {
             pressed={tool === kind}
             onClick={() => {
               setTool(kind);
+              if (kind === 'text') setPanel(true);
               setSelected(null);
             }}
           >
-            <Icon />
-          </Control>
-        ))}
-        {unavailableTools.map(([Icon, name]) => (
-          <Control key={name} label={name} unavailable>
             <Icon />
           </Control>
         ))}
@@ -228,6 +225,7 @@ export default function Workspace() {
         dark={dark}
         panel={panel}
         onCommit={commit}
+        settings={settings}
       />
       <aside className="inspector surface" hidden={!panel} aria-label="Properties">
         <div className="section-head">
@@ -237,54 +235,58 @@ export default function Workspace() {
             <X />
           </Control>
         </div>
-        <div className="properties">
-          <p className="caption">{node ? 'SELECTION' : 'WORKSPACE'}</p>
-          <h2>{node === 'root' ? board.title : (node ?? 'Canvas')}</h2>
-          {node ? (
-            <>
-              {node === 'root' ? (
-                <label>
-                  Label
-                  <input
-                    maxLength={40}
-                    value={board.title}
-                    onChange={(e) => dispatch({ type: 'edit', patch: { title: e.target.value } })}
-                  />
-                </label>
-              ) : (
-                <p>{branches.find((branch) => branch.name === node)?.detail}</p>
-              )}
-              <button className="text-btn" onClick={() => setSelected(null)}>
-                Canvas settings
-              </button>
-            </>
-          ) : (
-            <>
-              <label>Background</label>
-              <div className="swatches">
-                {['neutral', 'sand', 'sage'].map((paper) => (
+        {tool !== 'select' ? (
+          <ToolProperties tool={tool} settings={settings} change={setSettings} />
+        ) : (
+          <div className="properties">
+            <p className="caption">{node ? 'SELECTION' : 'WORKSPACE'}</p>
+            <h2>{node === 'root' ? board.title : (node ?? 'Canvas')}</h2>
+            {node ? (
+              <>
+                {node === 'root' ? (
+                  <label>
+                    Label
+                    <input
+                      maxLength={40}
+                      value={board.title}
+                      onChange={(e) => dispatch({ type: 'edit', patch: { title: e.target.value } })}
+                    />
+                  </label>
+                ) : (
+                  <p>{branches.find((branch) => branch.name === node)?.detail}</p>
+                )}
+                <button className="text-btn" onClick={() => setSelected(null)}>
+                  Canvas settings
+                </button>
+              </>
+            ) : (
+              <>
+                <label>Background</label>
+                <div className="swatches">
+                  {['neutral', 'sand', 'sage'].map((paper) => (
+                    <button
+                      key={paper}
+                      className={'swatch ' + paper}
+                      aria-label={paper + ' background'}
+                      aria-pressed={board.paper === paper}
+                      onClick={() => dispatch({ type: 'edit', patch: { paper } })}
+                    />
+                  ))}
+                </div>
+                <div className="setting">
+                  <Grid2X2 size={15} />
+                  Dot grid
                   <button
-                    key={paper}
-                    className={'swatch ' + paper}
-                    aria-label={paper + ' background'}
-                    aria-pressed={board.paper === paper}
-                    onClick={() => dispatch({ type: 'edit', patch: { paper } })}
+                    role="switch"
+                    aria-label="Dot grid"
+                    aria-checked={board.grid}
+                    onClick={() => dispatch({ type: 'edit', patch: { grid: !board.grid } })}
                   />
-                ))}
-              </div>
-              <div className="setting">
-                <Grid2X2 size={15} />
-                Dot grid
-                <button
-                  role="switch"
-                  aria-label="Dot grid"
-                  aria-checked={board.grid}
-                  onClick={() => dispatch({ type: 'edit', patch: { grid: !board.grid } })}
-                />
-              </div>
-            </>
-          )}
-        </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="appearance">
           <p className="caption">APPEARANCE</p>
           <div>
