@@ -8,7 +8,7 @@ export const initialBoard = {
   paper: 'neutral',
   title: 'Product strategy',
 };
-type Board = typeof initialBoard;
+export type Board = typeof initialBoard;
 type Fields = Partial<Omit<Board, 'scene'>>;
 type Delta = {
   fields: Fields;

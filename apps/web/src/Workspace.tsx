@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { SafePanel } from './safe/SafePanel';
+import { SafeSession } from './safe/session';
 import { DrawingCanvas } from './DrawingCanvas';
 import { useNavigation } from './useNavigation';
 import { editorKey, maxZoom, minZoom } from './engine/navigation';
@@ -38,11 +40,64 @@ import {
 } from 'lucide-react';
 import { Diagram } from './Diagram';
 import { Control } from './Control';
-import { branches, useBoard } from './useBoard';
+import { branches } from './useBoard';
 
 /** Compose document controls around a scrollable viewport. Native dialogs manage focus and Escape. */
 export default function Workspace() {
-  const [history, dispatch] = useBoard();
+  const [session, setSession] = useState<SafeSession | null>(null),
+    [error, setError] = useState('');
+  useEffect(() => {
+    let active = true,
+      opened: SafeSession | undefined;
+    // Defer opening until StrictMode's synchronous mount probe has finished.
+    queueMicrotask(() => {
+      if (active)
+        SafeSession.open().then(
+          (s) => {
+            opened = s;
+            if (active) setSession(s);
+            else void s.close();
+          },
+          (e) => {
+            if (active) setError(String(e));
+          },
+        );
+    });
+    return () => {
+      active = false;
+      if (opened) void opened.close();
+    };
+  }, []);
+  if (error)
+    return (
+      <main className="fallback" role="alert">
+        <h1>Local storage unavailable</h1>
+        <p>{error}</p>
+        <button onClick={() => location.reload()}>Retry opening board</button>
+      </main>
+    );
+  if (!session)
+    return (
+      <main className="fallback" role="status">
+        Recovering local board…
+      </main>
+    );
+  return <Editor session={session} />;
+}
+function Editor({ session }: { session: SafeSession }) {
+  const safe = useSyncExternalStore(session.subscribe, session.read);
+  const history = safe.history,
+    dispatch = session.dispatch;
+  const recovery = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (safe.status === 'Saved') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [safe.status]);
   const board = history.present;
   const port = useRef<SelectionPort | null>(null);
   const [count, setCount] = useState(0);
@@ -127,6 +182,7 @@ export default function Workspace() {
   return (
     <main
       className="studio"
+      inert={safe.locked}
       data-theme={dark ? 'dark' : 'light'}
       data-paper={board.paper}
       data-grid={board.grid}
@@ -191,6 +247,7 @@ export default function Workspace() {
             <i />
             Local session
           </span>
+          <SafePanel session={session} state={safe} dialog={recovery} />
           <Control label="Collaborators" unavailable>
             <Users />
           </Control>

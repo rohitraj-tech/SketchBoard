@@ -1,5 +1,7 @@
 # SketchBoard
 
+SafeCanvas automatically saves local revisions and supports checkpoints, recovery and portable backups. Browser site data can be cleared or evicted, so keep a separate backup. See [SafeCanvas](docs/SAFECANVAS.md) for recovery and storage details.
+
 SketchBoard opens a local whiteboard with a selectable launch strategy map. Choose Rectangle, Ellipse, Diamond, Line, Arrow, or Pencil and drag to draw. For Text, enter a single-line label in Properties and click or drag to place it. Eraser removes ink along its path. Release to commit one edit, or press Escape during the drag to discard it. Undo and redo work for all eight tools.
 
 Properties controls the next mark's stroke color, fill for closed shapes, width and opacity. A pencil tap makes a dot. The application menu can clear the canvas, restore the starter map, or load a three-shape sample. Edits last for the current session.

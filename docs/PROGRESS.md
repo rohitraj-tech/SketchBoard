@@ -1,5 +1,11 @@
 # Progress
 
+## Part 7 — SafeCanvas
+
+Implemented transactional IndexedDB revisions, named checkpoints, previews, non-destructive restore, import/export, portable backups, offline app-shell caching and quota/error feedback. See [SAFECANVAS.md](SAFECANVAS.md) for retention and recovery limits.
+
+Local Chrome verification passed 30/30 recovery scenarios. The 20 backup round-trip fixtures passed. Thirty 500-element samples measured p95 save at 19 ms and restore at 46.8 ms on this machine. Other devices and browsers remain TBD.
+
 ## Part 6 — Editor history and navigation
 
 Reversible commands retain the last 50 document edits. A completed drawing or selection gesture commits once. Camera navigation preserves redo, and a new document edit clears it. The hand tool, directional controls, cursor-centered wheel zoom, reset and fit share one camera across the native canvas and starter map. Optional grid snapping and edge/center guides assist placement.

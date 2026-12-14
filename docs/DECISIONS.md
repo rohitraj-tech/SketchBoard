@@ -1,5 +1,9 @@
 # Engineering Decisions
 
+## Part 7
+
+SafeCanvas retains versioned board snapshots in IndexedDB, with the head pointer and revision changes in one strict-durability transaction. Optimistic autosaves are serialized and compare the durable head within the write transaction to reject stale tabs. Destructive operations wait for a checkpoint and replacement to commit before changing the editor. The production service worker precaches release assets so an installed shell can reopen offline.
+
 ## Part 6
 
 Completed document edits produce a forward command and its inverse. Each stores the changed fields, element records, removed IDs and, when necessary, layer order. History shares immutable geometry with the scene. Its limit is 50 commands across undo and redo; memory per command depends on the size of the edit.
