@@ -32,6 +32,37 @@ afterAll(async () => {
 }, 30000);
 
 describe('MongoDB data boundaries', () => {
+  it('serializes independent concurrent edits and rejects a stale edit without partial writes', async () => {
+    const user = new Types.ObjectId();
+    const board = await Board.create({
+      title: 'Concurrent edits',
+      ownerId: user,
+      scene: { version: 1, elements: [] },
+    });
+    await Membership.create({ boardId: board._id, userId: user, role: 'owner' });
+    const operation = (elementId: string) => ({
+      operationId: crypto.randomUUID(),
+      boardId: String(board._id),
+      elementId,
+      expectedVersion: 0,
+      kind: 'put' as const,
+      element: { id: elementId, kind: 'rectangle', start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+    });
+    const one = operation('one'),
+      two = operation('two');
+    const accepted = await Promise.all([
+      acceptOperation(one, String(user)),
+      acceptOperation(two, String(user)),
+    ]);
+    expect(accepted.map((item) => item.committed.sequence).sort()).toEqual([1, 2]);
+    await expect(
+      acceptOperation({ ...one, operationId: crypto.randomUUID() }, String(user)),
+    ).rejects.toMatchObject({ currentVersion: 1 });
+    const snapshot = await Board.findById(board._id).lean();
+    expect(snapshot?.revision).toBe(2);
+    expect(snapshot?.scene.elements).toHaveLength(2);
+    expect(await AcceptedOperation.countDocuments({ boardId: board._id })).toBe(2);
+  });
   it('rolls back the scene and revision when accepted-operation insertion fails', async () => {
     const user = new Types.ObjectId(),
       board = await Board.create({

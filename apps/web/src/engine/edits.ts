@@ -67,7 +67,13 @@ export function resolve(elements: readonly Shape[]): Scene {
         const anchor = s.anchors[key];
         if (!anchor) continue;
         const target = byId.get(anchor.id);
-        if (target) next[key] = mapPoint(target.matrix ?? identity, anchor.local);
+        // The binding is target-local, but an imported arrow may also have its own matrix.
+        // Convert the world contact back into arrow-local coordinates before rendering it.
+        if (target)
+          next[key] = mapPoint(
+            inverse(s.matrix ?? identity),
+            mapPoint(target.matrix ?? identity, anchor.local),
+          );
         else delete next.anchors[key];
       }
       // A route is tied to its original endpoints. Discard stale waypoints when an anchor moves.
@@ -84,7 +90,7 @@ export function resolve(elements: readonly Shape[]): Scene {
     }),
   };
 }
-/** Bound arrows keep world-space endpoints. Moving an arrow alone detaches its anchors. Moving a target follows it. */
+/** Moving an arrow alone detaches its anchors; moving a target updates attached endpoints. */
 export function transform(scene: Scene, ids: ReadonlySet<string>, matrix: Matrix): Scene {
   return resolve(
     scene.elements.map((s) => {
@@ -93,14 +99,15 @@ export function transform(scene: Scene, ids: ReadonlySet<string>, matrix: Matrix
       const anchors = { ...s.anchors };
       for (const key of ['start', 'end'] as const)
         if (!ids.has(anchors[key]?.id ?? '')) delete anchors[key];
+      // Conjugation maps a world-space gesture into the arrow's existing local coordinates.
+      // This preserves imported rotated/scaled arrow matrices and their routed waypoints.
+      const local = compose(inverse(s.matrix ?? identity), compose(matrix, s.matrix ?? identity));
       return {
         ...s,
-        start: mapPoint(matrix, s.start),
-        end: mapPoint(matrix, s.end),
+        start: mapPoint(local, s.start),
+        end: mapPoint(local, s.end),
         anchors,
-        ...(s.kind === 'arrow' && s.route
-          ? { route: s.route.map((p) => mapPoint(matrix, p)) }
-          : {}),
+        ...(s.kind === 'arrow' && s.route ? { route: s.route.map((p) => mapPoint(local, p)) } : {}),
       };
     }),
   );

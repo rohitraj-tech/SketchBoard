@@ -40,7 +40,8 @@ export function corners(b: Box) {
 }
 let measure: CanvasRenderingContext2D | null = null;
 function localBox(s: Shape): Box {
-  if (s.kind === 'pencil' || s.kind === 'eraser') return extent(s.points);
+  // Imported paths may omit the initial moveTo from their sample array.
+  if (s.kind === 'pencil' || s.kind === 'eraser') return extent([s.start, ...s.points]);
   if (s.kind === 'arrow')
     return extent([
       s.start,
@@ -92,7 +93,7 @@ function matches(s: Shape, world: Point, tolerance: number) {
     }
     case 'pencil':
     case 'eraser':
-      return s.points.some((v, i) => near(s.points[i - 1] ?? v, v));
+      return s.points.some((v, i) => near(s.points[i - 1] ?? s.start, v));
     default: {
       // Normalize local coordinates about the center: ellipse uses squared radius, diamond uses Manhattan radius.
       const rx = (b.right - b.left) / 2,

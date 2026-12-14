@@ -10,6 +10,42 @@ const rect: Shape = { kind: 'rectangle', id: 'box', start, end };
 const oval: Shape = { ...rect, kind: 'ellipse', id: 'oval' };
 const scene = (...elements: Shape[]): Scene => ({ version: 1, elements });
 describe('selection geometry', () => {
+  it('selects the first segment of an imported path whose samples omit its start', () => {
+    const stroke: Shape = {
+      id: 'stroke',
+      kind: 'pencil',
+      start: { x: 0, y: 0 },
+      end: { x: 200, y: 0 },
+      points: [
+        { x: 100, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    };
+    expect(selectionBox([stroke])).toEqual({ left: 0, top: 0, right: 200, bottom: 0 });
+    expect(pick(scene(stroke), { x: 50, y: 0 }, 0)?.id).toBe('stroke');
+    const background: Shape = { ...rect, end: { x: 150, y: 20 } };
+    expect(
+      pick(scene(background, { ...stroke, kind: 'eraser' }), { x: 50, y: 0 }, 0),
+    ).toBeUndefined();
+  });
+  it('moves transformed arrows in world coordinates and resolves anchors in arrow-local coordinates', () => {
+    const arrow: Shape = {
+      id: 'rotated-arrow',
+      kind: 'arrow',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+      route: [{ x: 5, y: 3 }],
+      matrix: [0, 1, -1, 0, 100, 50],
+    };
+    const moved = transform(scene(arrow), new Set([arrow.id]), translation(20, 0)).elements[0]!;
+    expect(mapPoint(moved.matrix!, moved.start)).toEqual({ x: 120, y: 50 });
+    expect(mapPoint(moved.matrix!, moved.end)).toEqual({ x: 120, y: 60 });
+    if (moved.kind !== 'arrow' || !moved.route) throw Error('Expected routed arrow');
+    expect(mapPoint(moved.matrix!, moved.route[0]!)).toEqual({ x: 117, y: 55 });
+    const attached: Shape = { ...arrow, anchors: { start: { id: 'box', local: { x: 0, y: 0 } } } };
+    const resolved = resolve([rect, attached]).elements[1]!;
+    expect(mapPoint(resolved.matrix!, resolved.start)).toEqual({ x: 0, y: 0 });
+  });
   it('returns the last painted hit after a shape-specific test', () => {
     const overlap = scene(rect, oval);
     expect(pick(overlap, { x: 0, y: 0 }, 0)?.id).toBe('oval');

@@ -69,3 +69,7 @@ Use opt-in semantic rules and conservative geometry heuristics because diagrams 
 # Part 12 — ScaleCanvas
 
 Keep Canvas 2D and its existing dirty-frame scheduler. Index immutable snapshots and restore z-order after querying; always draw text to avoid relying on unstable font bounds. Reduce backing resolution only during large active gestures and restore full fidelity when idle. Keep the export path separate. Avoid worker complexity until profiling demonstrates a need; cache bounds with weak keys and accept that changing preview snapshots rebuilds the index.
+
+# Part 13 — Engineering audit
+
+Reuse the existing bounded spatial-hash fallback for unsafe integer coordinates, share corrected stroke bounds with the renderer, and convert arrow gestures and bindings between world and arrow-local coordinates. Remove departed cursor state on presence changes. Upgrade Zod in both workspaces to address the reported dependency advisory, retaining the existing payload limits and validation checks.

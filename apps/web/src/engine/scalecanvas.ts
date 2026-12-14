@@ -1,4 +1,4 @@
-import { identity, mapPoint } from './affine';
+import { identity } from './affine';
 import { selectionBox, type Box } from './picking';
 import { render } from './render';
 import type { Draft, Scene, Shape } from './scene';
@@ -22,17 +22,7 @@ const boundsCache = new WeakMap<Shape, Box>();
 function paintBounds(shape: Shape): Box {
   const cached = boundsCache.get(shape);
   if (cached) return cached;
-  let b = selectionBox([shape])!;
-  if (shape.kind === 'pencil' || shape.kind === 'eraser') {
-    // Imported paths can omit the initial moveTo point from their sample array.
-    const start = mapPoint(shape.matrix ?? identity, shape.start);
-    b = {
-      left: Math.min(b.left, start.x),
-      right: Math.max(b.right, start.x),
-      top: Math.min(b.top, start.y),
-      bottom: Math.max(b.bottom, start.y),
-    };
-  }
+  const b = selectionBox([shape])!;
   const m = shape.matrix ?? identity;
   // The Frobenius norm bounds any affine stretch, including shear. Erasers have 6x stroke width.
   const pad =

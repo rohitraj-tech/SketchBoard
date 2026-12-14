@@ -96,6 +96,16 @@ test('two independent browsers see committed edits and reconnect after offline d
     if (!pointerArea) throw Error('Missing canvas');
     await p1.mouse.move(pointerArea.x + 40, pointerArea.y + 40);
     await expect(p2.locator('.cursors').getByText('▲ Alice')).toBeVisible();
+    const secondArea = await p2.locator('canvas').boundingBox();
+    if (!secondArea) throw Error('Missing second canvas');
+    await p2.mouse.move(secondArea.x + 80, secondArea.y + 80);
+    await expect(p1.locator('.cursors').getByText('▲ Bob')).toBeVisible();
+    await two.setOffline(true);
+    await expect(p1.getByText('Participants: Alice', { exact: true })).toBeVisible();
+    await expect(p1.locator('.cursors').getByText('▲ Bob')).toHaveCount(0);
+    await two.setOffline(false);
+    await expect(p1.getByText('Participants: Alice, Bob')).toBeVisible();
+    await expect(p1.locator('.cursors').getByText('▲ Bob')).toHaveCount(0);
     async function draw(page: typeof p1, dx: number) {
       await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
       const b = await page.locator('canvas').boundingBox();

@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## Drawing or inspection stalls on extreme transformed geometry
+
+Large but valid coordinates can transform outside JavaScript's safe integer range. Previously, spatial-hash cell iteration could stop making progress and freeze the tab. The hash now uses its bounded scan fallback for unsafe cell indices. The spatial regression test covers both insertion and query; unusually large documents may still be expensive to inspect.
+
+## Imported strokes or transformed arrows behave unexpectedly
+
+Imported stroke samples need not repeat the initial move point. Picking now includes that first segment. Arrow endpoints and routed waypoints use arrow-local coordinates even when an imported arrow has a matrix; world gestures and bindings are converted accordingly. Selection geometry tests cover both cases.
+
 ## Offline app opened without its workspace
 
 The cached Vite asset response varied on the Origin header, so a module request could miss the installed cache while offline. The service worker now matches the explicitly precached same-origin release assets with `ignoreVary`; the production offline-reload browser test exercises this path.

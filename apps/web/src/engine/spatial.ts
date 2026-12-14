@@ -49,9 +49,17 @@ export class SpatialHash<T> {
       Math.floor(b.bottom / this.size),
     ] as const;
   }
+  private bounded(range: readonly number[]) {
+    const [x0, x1, y0, y1] = range as readonly [number, number, number, number];
+    // Beyond safe integer precision, x++ or y++ can leave a value unchanged forever.
+    // Transforming valid large document coordinates can reach this range even when
+    // every input number is finite, so use the existing scan fallback instead.
+    return range.every(Number.isSafeInteger) && (x1 - x0 + 1) * (y1 - y0 + 1) <= 4096;
+  }
   insert(item: T, box: Box) {
-    const [x0, x1, y0, y1] = this.range(box);
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) {
+    const range = this.range(box),
+      [x0, x1, y0, y1] = range;
+    if (!this.bounded(range)) {
       this.large.push({ item, box });
       return;
     }
@@ -67,10 +75,11 @@ export class SpatialHash<T> {
       }
   }
   query(box: Box) {
-    const [x0, x1, y0, y1] = this.range(box),
+    const range = this.range(box),
+      [x0, x1, y0, y1] = range,
       found = new Set<T>();
     // A very large query scans existing buckets instead of iterating an unbounded coordinate range.
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) {
+    if (!this.bounded(range)) {
       for (const cell of this.cells.values()) for (const item of cell) found.add(item);
     } else
       for (let x = x0; x <= x1; x++)

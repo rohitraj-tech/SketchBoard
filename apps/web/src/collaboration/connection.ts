@@ -109,7 +109,16 @@ export class Collaboration {
       if (error.message === 'Authentication required') refresh();
     });
     this.socket.on('presence:update', (event) => {
-      if (event.boardId === boardId) this.update({ participants: event.participants });
+      if (event.boardId !== boardId) return;
+      const present = new Set(event.participants.map((participant) => participant.id));
+      // Discard departed cursors as well as hiding them: a later rejoin must not revive
+      // an old position, and repeated transient participants must not grow memory forever.
+      this.update({
+        participants: event.participants,
+        cursors: this.view.cursors.filter((cursor) =>
+          cursor.participant ? present.has(cursor.participant.id) : false,
+        ),
+      });
     });
     this.socket.on('cursor:update', (cursor) => {
       if (cursor.boardId !== boardId || !cursor.participant) return;
