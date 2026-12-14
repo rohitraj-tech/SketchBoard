@@ -1,4 +1,5 @@
 import type { Point } from './geometry';
+import type { Matrix } from './affine';
 
 export interface InkStyle {
   stroke: string;
@@ -19,7 +20,17 @@ export type Draft = Geometry & {
   readonly start: Point;
   readonly end: Point;
 };
-export type Shape = Draft & { readonly id: string };
+/** Anchors are stored in the target's original coordinate system, independent of its current transform. */
+export interface Anchor {
+  id: string;
+  local: Point;
+}
+export type Shape = Draft & {
+  readonly id: string;
+  matrix?: Matrix;
+  group?: string;
+  anchors?: { start?: Anchor; end?: Anchor };
+};
 export interface Scene {
   readonly version: 1;
   readonly elements: readonly Shape[];

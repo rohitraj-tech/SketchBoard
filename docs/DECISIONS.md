@@ -1,5 +1,11 @@
 # Engineering Decisions
 
+## Part 5
+
+Each canvas element can carry a six-number affine matrix. Edits compose a world-space transform with the saved matrix, preserving original path samples and text geometry across previews and undo. Selection uses reverse paint order, a world-space bounding-box filter and a shape-specific test. Group members share an ID while retaining their individual layer positions.
+
+Arrow contacts store a target ID and target-local point. After edits, a single indexed pass resolves the contacts to world coordinates. Deletion detaches the affected endpoint at its last position. A duplicate or pasted group remaps internal references and detaches external ones. Eraser strokes remain compositing masks.
+
 ## Part 4
 
 All tools share the captured-pointer lifecycle. Each drag snapshots its style at pointer down. Pencil and eraser keep ordered world-space samples, including coalesced pen events, in the active draft. Only pointer up can append a scene record. Escape, pointer cancellation and lost capture discard the draft.

@@ -1,4 +1,5 @@
 import { bounds } from './geometry';
+import { identity } from './affine';
 import { defaultInk, type Scene, type Draft } from './scene';
 import { arrowWings } from './gesture';
 import { worldToScreen, type Viewport } from './viewport';
@@ -103,6 +104,11 @@ export function render(
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const origin = worldToScreen({ x: 0, y: 0 }, view);
   ctx.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom, dpr * origin.x, dpr * origin.y);
-  for (const element of scene.elements) draw(ctx, element, dark);
+  for (const element of scene.elements) {
+    ctx.save();
+    ctx.transform(...(element.matrix ?? identity));
+    draw(ctx, element, dark);
+    ctx.restore();
+  }
   if (draft) draw(ctx, draft, dark, true);
 }

@@ -1,4 +1,5 @@
 import { bindInput, type Tool } from './input';
+import { bindSelection, drawSelection } from './selection';
 import { render, scheduler } from './render';
 import type { Draft } from './scene';
 import type { ToolSettings } from './gesture';
@@ -6,7 +7,12 @@ import { emptyScene, type Scene } from './scene';
 import { screenToWorld, type Viewport } from './viewport';
 
 /** Bind the native canvas for one mount. All DOM listeners, observer and pending frames belong to this instance. */
-export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) => void) {
+export function mountCanvas(
+  canvas: HTMLCanvasElement,
+  commit: (draft: Draft) => void,
+  edit: (scene: Scene) => void,
+  notify: (count: number) => void,
+) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('SketchBoard requires a Canvas 2D context.');
   let scene = emptyScene,
@@ -14,18 +20,26 @@ export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) =>
     dpr = 1;
   let view: Viewport = { origin: { x: 0, y: 0 }, zoom: 1 };
   const frames = scheduler(
-    () => render(ctx, scene, view, dpr, input.draft, dark),
+    () => {
+      render(ctx, selection.preview ?? scene, view, dpr, input.draft, dark);
+      drawSelection(ctx, selection.box, view.zoom);
+    },
     window.requestAnimationFrame.bind(window),
     window.cancelAnimationFrame.bind(window),
   );
-  const input = bindInput(
+  function point(event: PointerEvent) {
+    const box = canvas.getBoundingClientRect();
+    return screenToWorld({ x: event.clientX - box.left, y: event.clientY - box.top }, view);
+  }
+  const input = bindInput(canvas, point, frames.dirty, commit);
+  const selection = bindSelection(
     canvas,
-    (event) => {
-      const box = canvas.getBoundingClientRect();
-      return screenToWorld({ x: event.clientX - box.left, y: event.clientY - box.top }, view);
-    },
+    point,
+    () => scene,
+    () => view.zoom,
     frames.dirty,
-    commit,
+    edit,
+    notify,
   );
   function resize() {
     const box = canvas.getBoundingClientRect();
@@ -37,6 +51,7 @@ export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) =>
     if (canvas.height !== height) canvas.height = height;
     view = { ...view, origin: { x: box.width / 2, y: box.height / 2 } };
     input.cancel();
+    selection.cancel();
     frames.dirty();
   }
   // A monitor switch can change DPR without resizing the element. Re-arm against the new resolution.
@@ -51,10 +66,14 @@ export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) =>
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
+    command: selection.command,
     update(next: Scene, zoom: number, tool: Tool, night: boolean, settings: ToolSettings) {
       input.setTool(tool, settings);
+      selection.enable(tool === 'select');
       if (next === scene && zoom === view.zoom && night === dark) return;
       if (next !== scene || zoom !== view.zoom) input.cancel();
+      if (next !== scene) selection.sync(next);
+      else if (zoom !== view.zoom) selection.cancel();
       scene = next;
       view = { ...view, zoom };
       dark = night;
@@ -64,6 +83,7 @@ export function mountCanvas(canvas: HTMLCanvasElement, commit: (draft: Draft) =>
       observer.disconnect();
       resolution.removeEventListener('change', watchResolution);
       input.dispose();
+      selection.dispose();
       frames.dispose();
     },
   };

@@ -4,6 +4,12 @@ SketchBoard opens a local whiteboard with a selectable launch strategy map. Choo
 
 Properties controls the next mark's stroke color, fill for closed shapes, width and opacity. A pencil tap makes a dot. The application menu can clear the canvas, restore the starter map, or load a three-shape sample. Edits last for the current session.
 
+## Editing elements
+
+Choose Select and click a drawn element. Shift-click adds or removes elements from the selection. Drag a selected element to move the selection, a corner handle to resize, or the round handle above it to rotate. Escape cancels an active transform. In Properties you can group, ungroup, duplicate, delete, or send the selection to the front or back.
+
+Copy and paste use a clipboard local to the open board. Use Ctrl (Command on macOS) with C, V, D or G for copy, paste, duplicate or group. Add Shift to the group shortcut to ungroup. Delete removes the selection. To bind an arrow, draw its endpoint on a rectangle, ellipse, diamond or text label. The contact point follows later transforms of that target.
+
 ## Prerequisites
 
 - Node.js 24 or later

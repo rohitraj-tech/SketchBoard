@@ -1,4 +1,5 @@
 import { useReducer } from 'react';
+import { bindArrow } from './engine/edits';
 import { appendShape, emptyScene, type Shape } from './engine/scene';
 
 export const branches = [
@@ -27,7 +28,7 @@ function reduce(history: History, action: Action): History {
   if (action.type === 'draw')
     return reduce(history, {
       type: 'edit',
-      patch: { scene: appendShape(present.scene, action.shape) },
+      patch: { scene: appendShape(present.scene, bindArrow(present.scene, action.shape)) },
     });
   if (action.type === 'edit') {
     const next = { ...present, ...action.patch };

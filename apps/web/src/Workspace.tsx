@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrawingCanvas } from './DrawingCanvas';
+import { commands, type SelectionPort } from './engine/selection';
+import type { Scene } from './engine/scene';
 import type { Tool } from './engine/input';
 import { defaultInk, type Draft } from './engine/scene';
 import { ToolProperties } from './ToolProperties';
@@ -37,6 +39,12 @@ import { branches, useBoard } from './useBoard';
 export default function Workspace() {
   const [history, dispatch] = useBoard();
   const board = history.present;
+  const port = useRef<SelectionPort | null>(null);
+  const [count, setCount] = useState(0);
+  const edit = useCallback(
+    (scene: Scene) => dispatch({ type: 'edit', patch: { scene } }),
+    [dispatch],
+  );
   const [tool, setTool] = useState<Tool>('select');
   const [settings, setSettings] = useState({ ink: defaultInk, text: 'Text' });
   const commit = useCallback(
@@ -144,6 +152,16 @@ export default function Workspace() {
               >
                 Keyboard shortcuts
               </button>
+              {tool === 'select' && (
+                <button
+                  onClick={() => {
+                    port.current?.command('Paste');
+                    setMenu(false);
+                  }}
+                >
+                  Paste elements
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -226,6 +244,9 @@ export default function Workspace() {
         panel={panel}
         onCommit={commit}
         settings={settings}
+        edit={edit}
+        notify={setCount}
+        port={port}
       />
       <aside className="inspector surface" hidden={!panel} aria-label="Properties">
         <div className="section-head">
@@ -237,6 +258,17 @@ export default function Workspace() {
         </div>
         {tool !== 'select' ? (
           <ToolProperties tool={tool} settings={settings} change={setSettings} />
+        ) : count ? (
+          <div className="properties">
+            <h2>{count} selected</h2>
+            <div className="selection-actions">
+              {commands.map((action) => (
+                <button key={action} onClick={() => port.current?.command(action)}>
+                  {action}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="properties">
             <p className="caption">{node ? 'SELECTION' : 'WORKSPACE'}</p>
@@ -355,6 +387,11 @@ export default function Workspace() {
           ['Zoom out', '−'],
           ['Clear selection / close', 'Esc'],
           ['Keyboard shortcuts', '?'],
+          ['Toggle element selection', 'Shift + click'],
+          ['Copy / paste elements', 'Ctrl or ⌘ + C / V'],
+          ['Duplicate elements', 'Ctrl or ⌘ + D'],
+          ['Group / ungroup', 'Ctrl or ⌘ + (Shift) G'],
+          ['Delete elements', 'Delete'],
         ].map(([action, key]) => (
           <p key={action}>
             {action}

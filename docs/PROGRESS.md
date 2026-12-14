@@ -1,5 +1,11 @@
 # Progress
 
+## Part 5 — Selection and transformations
+
+Canvas elements support topmost hit selection, Shift-click multi-selection, drag, corner resize, rotation, grouping, duplication, board-local copy/paste, deletion and front/back layer ordering. Arrow endpoints bind to shapes and labels. Transform previews commit one undoable snapshot on release.
+
+Local verification included 15 passing Vitest tests and nine passing Chrome browser tests. Tests cover overlapping geometry, finite line segments, rotation, flipped resize, anchor remapping, clipboard edits and handle interactions, alongside the existing drawing suite.
+
 ## Part 4 — Core drawing tools
 
 Rectangle, ellipse, diamond, line, arrow, pencil, text and eraser support captured drag previews, cancellation and a single undoable release. The inspector controls mark styling and label content. All edits remain local.
