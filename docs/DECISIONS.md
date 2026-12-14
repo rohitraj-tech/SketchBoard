@@ -1,5 +1,9 @@
 # Engineering Decisions
 
+## Part 2
+
+The starter diagram uses semantic buttons so pointer and keyboard users can inspect the same nodes. Document edits use bounded snapshot history. Theme, zoom and selection belong to the view and stay outside undo history. The local session indicator describes the board's actual connection mode.
+
 ## Part 1
 
 ### npm workspaces

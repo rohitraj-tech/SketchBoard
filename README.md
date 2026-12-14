@@ -1,6 +1,6 @@
 # SketchBoard
 
-SketchBoard is a production-oriented, real-time collaborative whiteboard inspired by Excalidraw. This repository currently contains the Part 1 engineering foundation; the drawing editor has not been implemented.
+SketchBoard opens a local whiteboard with a selectable launch strategy map. Select a node to inspect it, edit the central label, or open Properties to adjust the canvas. The menu can clear or restore the starter map. Press `?` for shortcuts. Edits last for the current session. Drawing, collaboration, and sharing controls are marked unavailable.
 
 ## Prerequisites
 
@@ -32,6 +32,8 @@ SketchBoard is a production-oriented, real-time collaborative whiteboard inspire
 | `npm run format:check` | Checks formatting with Prettier.                  |
 | `npm run typecheck`    | Runs strict TypeScript checks in every workspace. |
 | `npm test`             | Runs the Vitest suite.                            |
+
+Browser component and layout tests run with `npm run test:ui` after `npx playwright install chromium`. To use installed Chrome instead, set `SKETCHBOARD_BROWSER=chrome`.
 
 ## Environment variables
 

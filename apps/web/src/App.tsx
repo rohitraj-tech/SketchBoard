@@ -1,9 +1,40 @@
-/** The initial application shell verifies that the frontend workspace is wired correctly. */
+import { Component, lazy, Suspense, type ReactNode } from 'react';
+const Workspace = lazy(() => import('./Workspace'));
+
+/** Keep a failed workspace chunk or render error recoverable with a fresh page load. */
+class WorkspaceBoundary extends Component<{ children: ReactNode }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch(error: Error) {
+    console.error('Workspace could not open.', error);
+  }
+  override render() {
+    return this.state.failed ? (
+      <main className="fallback" role="alert">
+        <h1>Workspace could not open</h1>
+        <button onClick={() => location.reload()}>Reload workspace</button>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+/** Display an accessible loading status while the board interface is being fetched. */
 export function App() {
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
-      <h1 className="text-3xl font-semibold">SketchBoard</h1>
-      <p className="mt-2 text-slate-300">Collaborative whiteboarding, ready for Part 2.</p>
-    </main>
+    <WorkspaceBoundary>
+      <Suspense
+        fallback={
+          <main className="fallback" role="status">
+            Opening workspace…
+          </main>
+        }
+      >
+        <Workspace />
+      </Suspense>
+    </WorkspaceBoundary>
   );
 }

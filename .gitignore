@@ -2,6 +2,7 @@
 node_modules/
 dist/
 coverage/
+test-results/
 
 # Local environment files may contain credentials; commit only the documented example.
 .env
