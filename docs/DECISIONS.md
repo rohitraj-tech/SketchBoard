@@ -1,5 +1,9 @@
 # Engineering Decisions
 
+## Part 9
+
+Authentication uses scrypt password hashes and short-lived access JWTs bound to revocable database sessions. A hashed single-use refresh token rotates atomically. Exact Origin checks and JSON-only mutation requests protect cookie-authenticated routes against cross-site form submissions. Server board records and the pre-existing local SafeCanvas remain separate until a sync protocol is implemented.
+
 ## Part 8
 
 The Express process connects to MongoDB before listening, with index creation as an explicit deployment step. Operational probes are public; board access is deliberately not routed until an authenticated identity and authorization layer exist. The membership repository performs bounded keyset pagination and returns projected metadata. A replica-set test verifies transaction rollback and uniqueness constraints.

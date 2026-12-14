@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { randomBytes } from 'node:crypto';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 // This relative path remains valid for both `src/config` and the compiled `dist/config` directory.
@@ -21,6 +22,8 @@ if (existsSync(environmentFilePath)) {
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  JWT_SECRET: z.string().min(32).optional(),
   MONGODB_URI: z
     .string()
     .min(1)
@@ -51,7 +54,25 @@ export function validateEnvironment(values: NodeJS.ProcessEnv) {
     throw new EnvironmentValidationError(`Invalid server environment configuration: ${details}`);
   }
 
-  return parsedEnvironment.data;
+  if (parsedEnvironment.data.NODE_ENV === 'production' && !parsedEnvironment.data.JWT_SECRET)
+    throw new EnvironmentValidationError(
+      'JWT_SECRET must contain at least 32 characters in production.',
+    );
+
+  const origin = new URL(parsedEnvironment.data.FRONTEND_ORIGIN);
+  if (
+    origin.origin !== parsedEnvironment.data.FRONTEND_ORIGIN ||
+    !['http:', 'https:'].includes(origin.protocol) ||
+    (parsedEnvironment.data.NODE_ENV === 'production' && origin.protocol !== 'https:')
+  )
+    throw new EnvironmentValidationError(
+      'FRONTEND_ORIGIN must be an exact HTTP origin (HTTPS in production).',
+    );
+
+  return {
+    ...parsedEnvironment.data,
+    JWT_SECRET: parsedEnvironment.data.JWT_SECRET ?? randomBytes(48).toString('hex'),
+  };
 }
 
 export const environment = validateEnvironment(process.env);

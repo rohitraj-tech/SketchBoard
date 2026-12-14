@@ -1,5 +1,11 @@
 # Progress
 
+## Part 9 — Authentication and board management
+
+Implemented registration, login/logout, scrypt password hashing, revocable JWT sessions with rotating refresh cookies, origin checks, CORS, rate limiting, membership-authorized board operations and an account dashboard. Server boards and the local SafeCanvas are separate. Production requires an HTTPS origin, private JWT secret, MongoDB replica set and an edge rate limiter for multi-instance deployments.
+
+Local verification passed formatting, lint, strict TypeScript, production builds, 47 Vitest tests including MongoDB authentication/role integration tests, and 45 Chrome browser tests including the dashboard flow. The existing high-severity Zod runtime advisory and development-tool advisories remain; see SECURITY.md.
+
 ## Part 8 — Backend architecture
 
 Added MongoDB/Mongoose models and indexes, connection lifecycle, structured request logs and request IDs, validated keyset pagination, operational routes, error middleware, shared contracts and integration tests. Board data endpoints and collaboration operation writes await authentication, authorization and protocol validation.

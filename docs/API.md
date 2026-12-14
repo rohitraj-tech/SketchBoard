@@ -1,12 +1,22 @@
 # Backend API
 
-The server binds the configured `PORT` after MongoDB connects. All responses include a server-generated `X-Request-Id`. Operational routes do not require authentication and do not expose board content.
+Every response includes a server-generated `X-Request-Id`. Errors use `{ "error": { "code": "...", "message": "...", "requestId": "..." } }`. JSON requests are limited to 1 MiB. Mutation requests require `Content-Type: application/json` and the configured frontend Origin.
 
-| Method and path | Result                                                              |
-| --------------- | ------------------------------------------------------------------- |
-| `GET /health`   | 200 when the process is alive. This remains independent of MongoDB. |
-| `GET /ready`    | 200 when MongoDB is connected; 503 otherwise.                       |
+| Method and path                | Purpose                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| GET /health                    | Liveness, independent of MongoDB                                                  |
+| GET /ready                     | MongoDB readiness                                                                 |
+| POST /api/auth/register        | Create account from `email`, `displayName`, `password`                            |
+| POST /api/auth/login           | Sign in with `email`, `password`                                                  |
+| POST /api/auth/refresh         | Rotate the refresh cookie using an empty JSON object                              |
+| POST /api/auth/logout          | Revoke the current session using an empty JSON object                             |
+| GET /api/auth/me               | Current user                                                                      |
+| GET /api/boards                | Membership-scoped list, optional `limit` (1–100) and `before` cursor              |
+| POST /api/boards               | Create an owned board with `title`                                                |
+| GET /api/boards/:id            | Read a board as a member                                                          |
+| PATCH /api/boards/:id          | Rename with `title` as owner or editor                                            |
+| POST /api/boards/:id/duplicate | Duplicate with an empty JSON object as a member                                   |
+| POST /api/boards/:id/share     | Owner grants `editor` or `viewer` to an existing account using `email` and `role` |
+| DELETE /api/boards/:id         | Owner deletes the board with an empty JSON object                                 |
 
-Errors use `{ "error": { "code": "...", "message": "...", "requestId": "..." } }`. Unknown paths return 404. JSON parsing rejects malformed bodies, compressed bodies and payloads above 1 MiB with 400, 415 and 413 respectively. Unknown internal failures return a generic 500. Logs are newline-delimited JSON with request ID, method, status and elapsed time. They intentionally omit paths, query strings, headers, bodies and connection URIs.
-
-No board, membership or user data endpoints are exposed yet. Authentication and authorization must be implemented before connecting public routes to the membership-scoped repository. Internal board listing validates the authenticated user ID, accepts an optional membership-ID cursor and a page size of 1–100 (default 20), sorts newest membership first and projects metadata without scenes.
+Authentication and permissions use HTTP-only cookies and server-side session/membership checks. See [SECURITY.md](SECURITY.md) for deployment requirements and limitations. Scene synchronization and real-time operations are not exposed.

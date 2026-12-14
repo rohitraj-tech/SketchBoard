@@ -1,4 +1,5 @@
-import { Component, lazy, Suspense, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
+import { Dashboard } from './dashboard/Dashboard';
 const Workspace = lazy(() => import('./Workspace'));
 
 /** Keep a failed workspace chunk or render error recoverable with a fresh page load. */
@@ -24,6 +25,7 @@ class WorkspaceBoundary extends Component<{ children: ReactNode }> {
 
 /** Display an accessible loading status while the board interface is being fetched. */
 export function App() {
+  const [dashboard, setDashboard] = useState(false);
   return (
     <WorkspaceBoundary>
       <Suspense
@@ -33,7 +35,16 @@ export function App() {
           </main>
         }
       >
-        <Workspace />
+        {dashboard ? (
+          <Dashboard onClose={() => setDashboard(false)} />
+        ) : (
+          <>
+            <button className="open-dashboard" onClick={() => setDashboard(true)}>
+              Boards
+            </button>
+            <Workspace />
+          </>
+        )}
       </Suspense>
     </WorkspaceBoundary>
   );
