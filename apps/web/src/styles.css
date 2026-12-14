@@ -1077,3 +1077,23 @@ button {
     transform: none;
   }
 }
+.performance-panel {
+  position: absolute;
+  z-index: 4;
+  left: 16px;
+  top: 126px;
+  max-width: min(420px, 90vw);
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+}
+.performance-panel summary {
+  cursor: pointer;
+}
+.performance-panel output {
+  display: block;
+  line-height: 1.6;
+}

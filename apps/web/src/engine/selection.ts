@@ -44,6 +44,8 @@ export function bindSelection(
     signal = listeners.signal;
   const items = (scene: Scene) => scene.elements.filter((s) => ids.has(s.id));
   function editBox(scene: Scene) {
+    // Most frames have no selection; avoid scanning every scene element for an empty overlay.
+    if (!ids.size) return null;
     const box = selectionBox(items(scene));
     if (!box) return null;
     // Leave a draggable interior between corner handles on dots, thin lines and tiny shapes.

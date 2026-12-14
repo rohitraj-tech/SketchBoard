@@ -67,3 +67,9 @@ The local workspace includes a selectable strategy map, contextual properties, u
 Added local deterministic diagram inspection, conservative diagnostics, review previews, explicit undoable corrections and bounded obstacle-aware arrow routing. See [DIAGRAM_DOCTOR.md](DIAGRAM_DOCTOR.md) for limitations and measurements. The 16 synthetic labeled fixtures yielded 9 true positives, 0 false positives and 0 false negatives. Manual correction time and the requested user-study improvement remain TBD: no user study was conducted.
 
 Verification passed: formatting, lint, strict typechecking, production builds, 70 unit and integration tests, and 47 Chrome browser tests, including read-only inspection, previews, apply, ignore and undo.
+
+# Part 12 — ScaleCanvas
+
+Added conservative spatial culling, cached bounds, adaptive interaction resolution, throttled debug telemetry and unchanged full-fidelity export. Paired synthetic Chrome results, methodology and unmeasured cases are in [PERFORMANCE.md](PERFORMANCE.md); warm p95 was 0.2 ms for each fixture in that run, while first indexed frames ranged from 4.0 to 17.9 ms. Real-world interaction and GPU timing remain unmeasured.
+
+Verification passed: 70 unit/integration tests, 49 Chrome browser tests including adaptive gesture quality and pixel comparison, and the production build. Formatting, lint and strict typechecking were also checked.

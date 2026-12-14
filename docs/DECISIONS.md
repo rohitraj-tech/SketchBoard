@@ -65,3 +65,7 @@ MongoDB, Socket.IO, and IndexedDB are intentionally not installed in Part 1. The
 # Part 11 — Diagram Doctor
 
 Use opt-in semantic rules and conservative geometry heuristics because diagrams do not encode user intent. An inspection is read-only; a correction must be explicitly applied against its original snapshot. Preserve obstacle-aware routes as local arrow waypoints so canvas, export and collaboration share the same serializable representation. Search is bounded and may decline to suggest a route. Multi-element collaborative corrections retain the existing per-element operation semantics.
+
+# Part 12 — ScaleCanvas
+
+Keep Canvas 2D and its existing dirty-frame scheduler. Index immutable snapshots and restore z-order after querying; always draw text to avoid relying on unstable font bounds. Reduce backing resolution only during large active gestures and restore full fidelity when idle. Keep the export path separate. Avoid worker complexity until profiling demonstrates a need; cache bounds with weak keys and accept that changing preview snapshots rebuilds the index.

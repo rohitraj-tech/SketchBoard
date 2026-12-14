@@ -2,7 +2,8 @@ import { bindInput, type Tool } from './input';
 import { gridPoint } from './snapping';
 import { home, type Camera } from './navigation';
 import { bindSelection, drawSelection } from './selection';
-import { render, scheduler } from './render';
+import { scheduler } from './render';
+import { createScaleRenderer, type FrameMetrics } from './scalecanvas';
 import type { Draft } from './scene';
 import type { ToolSettings } from './gesture';
 import { emptyScene, type Scene } from './scene';
@@ -14,6 +15,7 @@ export function mountCanvas(
   commit: (draft: Draft) => void,
   edit: (scene: Scene, base: Scene) => void,
   notify: (count: number) => void,
+  report: (metrics: FrameMetrics) => void = () => {},
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('SketchBoard requires a Canvas 2D context.');
@@ -24,6 +26,10 @@ export function mountCanvas(
   let camera = home,
     snap = false,
     tool: Tool = 'select';
+  const renderer = createScaleRenderer();
+  // Allocate the lower-resolution interaction surface only on demand; idle frames and export
+  // stay at full DPR. This trades temporary sharpness for less raster work in very large scenes.
+  let interactionCanvas: HTMLCanvasElement | null = null;
   function positionCamera() {
     view = {
       zoom: camera.scale,
@@ -35,7 +41,34 @@ export function mountCanvas(
   }
   const frames = scheduler(
     () => {
-      render(ctx, selection.preview ?? scene, view, dpr, input.draft, dark);
+      const started = performance.now();
+      const displayed = selection.preview ?? scene;
+      const adaptive = displayed.elements.length >= 2000 && (!!selection.preview || !!input.draft);
+      let quality = 1;
+      let metrics: FrameMetrics;
+      if (adaptive) {
+        interactionCanvas ??= document.createElement('canvas');
+        const scratch = interactionCanvas.getContext('2d');
+        if (scratch) {
+          quality = 0.75;
+          const width = Math.max(1, Math.round(canvas.width * quality));
+          const height = Math.max(1, Math.round(canvas.height * quality));
+          if (interactionCanvas.width !== width) interactionCanvas.width = width;
+          if (interactionCanvas.height !== height) interactionCanvas.height = height;
+          metrics = renderer.render(scratch, displayed, view, dpr * quality, input.draft, dark);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(interactionCanvas, 0, 0, canvas.width, canvas.height);
+          ctx.setTransform(
+            dpr * view.zoom,
+            0,
+            0,
+            dpr * view.zoom,
+            dpr * view.origin.x,
+            dpr * view.origin.y,
+          );
+        } else metrics = renderer.render(ctx, displayed, view, dpr, input.draft, dark);
+      } else metrics = renderer.render(ctx, displayed, view, dpr, input.draft, dark);
       drawSelection(ctx, selection.box, view.zoom);
       const { x, y } = selection.guides;
       if (x !== undefined || y !== undefined) {
@@ -58,6 +91,8 @@ export function mountCanvas(
         ctx.stroke();
         ctx.restore();
       }
+      // Include selection and guide overlays in frame work, not just the scene paint.
+      report({ ...metrics, quality, frameMs: performance.now() - started });
     },
     window.requestAnimationFrame.bind(window),
     window.cancelAnimationFrame.bind(window),
@@ -136,6 +171,8 @@ export function mountCanvas(
       input.dispose();
       selection.dispose();
       frames.dispose();
+      // Release the optional backing buffer when this editor unmounts.
+      if (interactionCanvas) interactionCanvas.width = interactionCanvas.height = 0;
     },
   };
 }
