@@ -1,0 +1,15 @@
+# Dependency and generated build directories are recreated by npm scripts.
+node_modules/
+dist/
+coverage/
+
+# Local environment files may contain credentials; commit only the documented example.
+.env
+.env.*
+!.env.example
+
+# Tool and operating-system files.
+.vite/
+*.log
+.DS_Store
+Thumbs.db

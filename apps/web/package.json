@@ -1,0 +1,17 @@
+{
+  "name": "@sketchboard/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sketchboard/shared": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
