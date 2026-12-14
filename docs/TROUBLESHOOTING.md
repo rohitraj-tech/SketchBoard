@@ -1,5 +1,9 @@
 # Troubleshooting
 
+## Intermittent local browser-suite failures during release verification
+
+One two-worker Playwright run encountered a MongoDB `fassert()` startup failure and an unexpectedly exited browser worker. A subsequent one-worker run reached collaboration but received HTTP 500 during outsider registration; that collaboration test passed when retried independently. The exact cause of the 500 was not established from the sanitized logs. Run the suite with `--workers=1`, check available system resources and MongoDB startup logs, and investigate recurring failures without logging cookies, credentials or database URIs. A later full-suite result is recorded in [PROGRESS.md](PROGRESS.md).
+
 ## Drawing or inspection stalls on extreme transformed geometry
 
 Large but valid coordinates can transform outside JavaScript's safe integer range. Previously, spatial-hash cell iteration could stop making progress and freeze the tab. The hash now uses its bounded scan fallback for unsafe cell indices. The spatial regression test covers both insertion and query; unusually large documents may still be expensive to inspect.

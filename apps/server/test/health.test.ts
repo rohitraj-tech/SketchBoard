@@ -21,4 +21,31 @@ describe('validateEnvironment', () => {
   it('rejects a port outside the TCP range with a useful typed error', () => {
     expect(() => validateEnvironment({ PORT: '70000' })).toThrow(EnvironmentValidationError);
   });
+  it('requires an explicit bounded proxy chain and secure production origin and secret', () => {
+    expect(validateEnvironment({}).TRUST_PROXY_HOPS).toBe(0);
+    expect(() => validateEnvironment({ TRUST_PROXY_HOPS: '-1' })).toThrow(
+      EnvironmentValidationError,
+    );
+    expect(() => validateEnvironment({ TRUST_PROXY_HOPS: '11' })).toThrow(
+      EnvironmentValidationError,
+    );
+    expect(() =>
+      validateEnvironment({
+        NODE_ENV: 'production',
+        FRONTEND_ORIGIN: 'http://example.test',
+        JWT_SECRET: 'x'.repeat(32),
+        MONGODB_URI: 'mongodb://localhost/test',
+      }),
+    ).toThrow(EnvironmentValidationError);
+    expect(() =>
+      validateEnvironment({ NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://example.test' }),
+    ).toThrow(EnvironmentValidationError);
+    expect(() =>
+      validateEnvironment({
+        NODE_ENV: 'production',
+        FRONTEND_ORIGIN: 'https://example.test',
+        JWT_SECRET: 'x'.repeat(32),
+      }),
+    ).toThrow('MONGODB_URI');
+  });
 });

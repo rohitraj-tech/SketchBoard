@@ -73,3 +73,7 @@ Keep Canvas 2D and its existing dirty-frame scheduler. Index immutable snapshots
 # Part 13 — Engineering audit
 
 Reuse the existing bounded spatial-hash fallback for unsafe integer coordinates, share corrected stroke bounds with the renderer, and convert arrow gestures and bindings between world and arrow-local coordinates. Remove departed cursor state on presence changes. Upgrade Zod in both workspaces to address the reported dependency advisory, retaining the existing payload limits and validation checks.
+
+# Part 14 — Release preparation
+
+Serve the production frontend, API and Socket.IO from one Express origin to match strict cookies and the existing client URLs. Keep proxy trust explicit and disabled by default. A single server instance is required by the current room registry. Document low-cost hosting as an option with verified limits, not as a deployed or production-ready service.

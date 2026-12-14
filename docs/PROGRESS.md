@@ -79,3 +79,9 @@ Verification passed: 70 unit/integration tests, 49 Chrome browser tests includin
 Reviewed the editor, geometry, persistence, database, authentication, collaboration and dependency boundaries. Corrected extreme-coordinate spatial hashing, imported stroke selection, transformed arrow geometry, stale collaborator cursors and the Zod advisory. [BUG_REPORT.md](BUG_REPORT.md) records severity, reproduction, root cause, fixes and evidence. Added a transaction test for concurrent independent operations and stale-version rejection.
 
 Verification: 74 Vitest/Supertest tests and 49 Chrome Playwright tests passed, including two-browser offline/reconnect and authorization scenarios. The production dependency audit reported zero vulnerabilities after the Zod update. This audit does not establish complete security or code coverage.
+
+# Part 14 — Release preparation
+
+Added same-origin production frontend serving, a production start command, explicit proxy-hop configuration, environment checks, release documentation, an actual application screenshot and a CI formatting gate. Deployment is not yet performed; see [DEPLOYMENT.md](DEPLOYMENT.md) for prerequisites and hosting limitations.
+
+Verification: 76 Vitest/Supertest tests, a local production smoke test, and a one-worker run of 49 Chrome browser tests passed. An earlier two-worker run had MongoDB and worker crashes; a subsequent one-worker run had an intermittent registration HTTP 500 before the isolated test and final full run passed. The 500's root cause remains unconfirmed; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

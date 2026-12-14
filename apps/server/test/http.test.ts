@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 describe('HTTP middleware and operational routes', () => {
   const app = createApp();
@@ -31,5 +34,21 @@ describe('HTTP middleware and operational routes', () => {
     const missing = await request(app).get('/missing?token=secret');
     expect(missing.status).toBe(404);
     expect(JSON.stringify(missing.body)).not.toContain('secret');
+  });
+  it('serves the production frontend without masking API and operational routes', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'sketchboard-web-'));
+    const index = path.join(root, 'index.html');
+    writeFileSync(index, '<!doctype html><title>SketchBoard</title>');
+    try {
+      const production = createApp(root);
+      expect((await request(production).get('/')).text).toContain('<title>SketchBoard</title>');
+      expect((await request(production).get('/health')).body.status).toBe('ok');
+      const missing = await request(production).get('/api/not-a-route');
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+    } finally {
+      unlinkSync(index);
+      rmdirSync(root);
+    }
   });
 });

@@ -54,7 +54,8 @@ async function start() {
     }
     server = createServer(createApp());
     sockets = attachRealtime(server);
-    server.listen(environment.PORT, () =>
+    // Bind IPv4 on the provider-supplied port so container load balancers can reach the service.
+    server.listen(environment.PORT, '0.0.0.0', () =>
       log('info', 'server_listening', { port: environment.PORT }),
     );
     server.on('error', (error) => {

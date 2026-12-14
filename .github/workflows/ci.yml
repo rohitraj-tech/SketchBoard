@@ -25,6 +25,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Type-check
         run: npm run typecheck
 
@@ -34,5 +37,9 @@ jobs:
       - name: Build production artifacts
         run: npm run build
 
+      - name: Verify production server and WebSocket
+        run: node scripts/verify-production.mjs
+
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:ui
+      # A single worker avoids concurrent replica-set and browser resource spikes.
+      - run: npm run test:ui -- --workers=1

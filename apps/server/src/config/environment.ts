@@ -22,6 +22,7 @@ if (existsSync(environmentFilePath)) {
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(32).optional(),
   MONGODB_URI: z
@@ -58,6 +59,8 @@ export function validateEnvironment(values: NodeJS.ProcessEnv) {
     throw new EnvironmentValidationError(
       'JWT_SECRET must contain at least 32 characters in production.',
     );
+  if (parsedEnvironment.data.NODE_ENV === 'production' && !values.MONGODB_URI)
+    throw new EnvironmentValidationError('MONGODB_URI is required in production.');
 
   const origin = new URL(parsedEnvironment.data.FRONTEND_ORIGIN);
   if (
