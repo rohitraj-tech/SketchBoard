@@ -30,7 +30,7 @@ export function DrawingCanvas({
   panel: boolean;
   onCommit: (draft: Draft) => void;
   settings: ToolSettings;
-  edit: (scene: Scene) => void;
+  edit: (scene: Scene, base: Scene) => void;
   notify: (count: number) => void;
   port: RefObject<SelectionPort | null>;
 }) {

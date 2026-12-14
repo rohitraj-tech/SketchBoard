@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import type { BoardPage } from '@sketchboard/shared';
-type User = { displayName: string; email: string };
+type User = { id: string; displayName: string; email: string };
 
 /** Account dashboard manages server boards; the separate local editor retains its own SafeCanvas data. */
-export function Dashboard({ onClose }: { onClose: () => void }) {
+export function Dashboard({
+  onClose,
+  onOpen,
+}: {
+  onClose: () => void;
+  onOpen: (boardId: string, userId: string) => void;
+}) {
   const [user, setUser] = useState<User | null>(null),
     [loading, setLoading] = useState(true),
     [register, setRegister] = useState(false);
@@ -209,6 +215,7 @@ export function Dashboard({ onClose }: { onClose: () => void }) {
                         {board.role} · Updated {new Date(board.updatedAt).toLocaleDateString()}
                       </p>
                       <div className="board-actions">
+                        <button onClick={() => onOpen(board.id, user.id)}>Open board</button>
                         {(board.role === 'owner' || board.role === 'editor') && (
                           <button
                             disabled={busy}

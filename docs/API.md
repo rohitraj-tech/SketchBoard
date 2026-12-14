@@ -19,4 +19,4 @@ Every response includes a server-generated `X-Request-Id`. Errors use `{ "error"
 | POST /api/boards/:id/share     | Owner grants `editor` or `viewer` to an existing account using `email` and `role` |
 | DELETE /api/boards/:id         | Owner deletes the board with an empty JSON object                                 |
 
-Authentication and permissions use HTTP-only cookies and server-side session/membership checks. See [SECURITY.md](SECURITY.md) for deployment requirements and limitations. Scene synchronization and real-time operations are not exposed.
+Authentication and permissions use HTTP-only cookies and server-side session/membership checks. See [SECURITY.md](SECURITY.md) for deployment requirements and [REALTIME_COLLABORATION.md](REALTIME_COLLABORATION.md) for the Socket.IO protocol.

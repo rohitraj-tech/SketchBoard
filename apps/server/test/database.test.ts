@@ -13,6 +13,7 @@ import {
 import { listBoards } from '../src/services/boardService.js';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { acceptOperation } from '../src/realtime/operations.js';
 
 let mongo: MongoMemoryReplSet;
 beforeAll(async () => {
@@ -31,6 +32,44 @@ afterAll(async () => {
 }, 30000);
 
 describe('MongoDB data boundaries', () => {
+  it('rolls back the scene and revision when accepted-operation insertion fails', async () => {
+    const user = new Types.ObjectId(),
+      board = await Board.create({
+        title: 'Atomic failure',
+        ownerId: user,
+        scene: { version: 1, elements: [] },
+      });
+    await Membership.create({ boardId: board._id, userId: user, role: 'owner' });
+    await AcceptedOperation.create({
+      boardId: board._id,
+      operationId: 'existing',
+      sequence: 1,
+      actorId: user,
+      payload: {},
+    });
+    await expect(
+      acceptOperation(
+        {
+          operationId: crypto.randomUUID(),
+          boardId: String(board._id),
+          elementId: 'new-element',
+          expectedVersion: 0,
+          kind: 'put',
+          element: {
+            id: 'new-element',
+            kind: 'rectangle',
+            start: { x: 0, y: 0 },
+            end: { x: 10, y: 10 },
+          },
+        },
+        String(user),
+      ),
+    ).rejects.toMatchObject({ code: 11000 });
+    const after = await Board.findById(board._id).lean();
+    expect(after?.revision).toBe(0);
+    expect(after?.scene.elements).toEqual([]);
+    expect(await AcceptedOperation.countDocuments({ boardId: board._id })).toBe(1);
+  });
   it('reports readiness when connected', async () => {
     const response = await request(createApp()).get('/ready');
     expect(response.status).toBe(200);

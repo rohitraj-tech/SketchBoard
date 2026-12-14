@@ -28,7 +28,7 @@ export function bindSelection(
   getScene: () => Scene,
   zoom: () => number,
   dirty: () => void,
-  commit: (s: Scene) => void,
+  commit: (s: Scene, base: Scene) => void,
   notify: (count: number) => void,
   snap: () => boolean,
 ) {
@@ -67,6 +67,8 @@ export function bindSelection(
     dirty();
   }
   function sync(scene: Scene) {
+    // Keep an active drag anchored to its original snapshot, even if another user edits meanwhile.
+    if (drag) return;
     cancel();
     // Undo can restore a group while only one of its members is selected.
     const groups = new Set(
@@ -92,7 +94,7 @@ export function bindSelection(
       );
       if (!clones.length) return;
       if (action === 'Paste') pasteStep++;
-      commit({ ...scene, elements: [...scene.elements, ...clones] });
+      commit({ ...scene, elements: [...scene.elements, ...clones] }, scene);
       select(clones.map((s) => s.id));
       return;
     }
@@ -103,34 +105,40 @@ export function bindSelection(
         pasteStep = 1;
         return;
       case 'Delete':
-        commit(resolve(rest));
+        commit(resolve(rest), scene);
         select([]);
         return;
       case 'Group': {
         if (selected.length < 2) return;
         const group = crypto.randomUUID();
-        commit({
-          ...scene,
-          elements: scene.elements.map((s) => (ids.has(s.id) ? { ...s, group } : s)),
-        });
+        commit(
+          {
+            ...scene,
+            elements: scene.elements.map((s) => (ids.has(s.id) ? { ...s, group } : s)),
+          },
+          scene,
+        );
         return;
       }
       case 'Ungroup':
-        commit({
-          ...scene,
-          elements: scene.elements.map((s) => {
-            if (!ids.has(s.id) || !s.group) return s;
-            const next = { ...s };
-            delete next.group;
-            return next;
-          }),
-        });
+        commit(
+          {
+            ...scene,
+            elements: scene.elements.map((s) => {
+              if (!ids.has(s.id) || !s.group) return s;
+              const next = { ...s };
+              delete next.group;
+              return next;
+            }),
+          },
+          scene,
+        );
         return;
       case 'Bring to front':
-        commit({ ...scene, elements: [...rest, ...selected] });
+        commit({ ...scene, elements: [...rest, ...selected] }, scene);
         return;
       case 'Send to back':
-        commit({ ...scene, elements: [...selected, ...rest] });
+        commit({ ...scene, elements: [...selected, ...rest] }, scene);
         return;
     }
   }
@@ -216,8 +224,9 @@ export function bindSelection(
       if (drag?.pointer !== e.pointerId) return;
       move(e);
       const next = preview;
+      const base = drag.source;
       cancel();
-      if (next) commit(next);
+      if (next) commit(next, base);
     },
     { signal },
   );

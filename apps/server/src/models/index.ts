@@ -17,6 +17,7 @@ const boardSchema = new Schema(
     revision: { type: Number, required: true, default: 0, min: 0 },
     accessVersion: { type: Number, default: 0 },
     scene: { type: Schema.Types.Mixed, required: true },
+    elementVersions: { type: Schema.Types.Mixed, default: () => ({}) },
   },
   { timestamps: true, versionKey: false, strict: 'throw' },
 );

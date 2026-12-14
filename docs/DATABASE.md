@@ -16,7 +16,7 @@ Scene and operation payloads are stored as mixed data for future protocol versio
 
 Future collaboration handlers must authenticate the actor, authorize membership and validate the operation first. In **one MongoDB transaction**, check the board's expected revision with a conditional update, apply the operation to the scene, insert the accepted operation with its unique client ID and sequence, and insert any required revision snapshot. Commit before acknowledging or broadcasting success. A failed transaction must not advance the scene or sequence. Handle duplicate operation IDs idempotently by returning the original accepted result, and retry transient transaction errors using the driver's transaction protocol. Concurrent clients must not overwrite each other's updates. Snapshot retention and storage limits must be established before enabling collaboration writes.
 
-No operation write or broadcast API is implemented. Index declarations alone do not provide transactional synchronization. Account sessions and board membership authorization are described in [SECURITY.md](SECURITY.md).
+Socket.IO element writes update the board scene and revision and insert the accepted operation in one transaction. Broadcast follows the commit. Current concurrency and retention limits are documented in [REALTIME_COLLABORATION.md](REALTIME_COLLABORATION.md); account sessions and board membership authorization are described in [SECURITY.md](SECURITY.md).
 
 ## Index management
 

@@ -1,5 +1,11 @@
 # Progress
 
+## Part 10 — Real-time collaboration
+
+Added Socket.IO rooms for server boards, authenticated joins, per-element versioned operations, transaction-backed acknowledgements, cursors, presence, a local offline queue, conflict review and resynchronization. Shared-board undo is sent as a new operation. See [REALTIME_COLLABORATION.md](REALTIME_COLLABORATION.md) for deployment and limitations.
+
+Local verification passed 50 Vitest tests, including a database transaction rollback injection, and 46 browser tests. The collaboration test used separate browser contexts and a MongoDB replica set to check simultaneous edits, rendered convergence, offline replay, same-element conflict retention, undo, duplicate IDs, resize/deletion broadcasts, cursors and unauthorized access. This implementation uses optimistic per-element checks, not a CRDT.
+
 ## Part 9 — Authentication and board management
 
 Implemented registration, login/logout, scrypt password hashing, revocable JWT sessions with rotating refresh cookies, origin checks, CORS, rate limiting, membership-authorized board operations and an account dashboard. Server boards and the local SafeCanvas are separate. Production requires an HTTPS origin, private JWT secret, MongoDB replica set and an edge rate limiter for multi-instance deployments.

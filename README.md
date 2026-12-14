@@ -1,6 +1,6 @@
 # SketchBoard
 
-The **Boards** button opens the account dashboard. Registration, sign-in and server board management require the backend and MongoDB. The existing local canvas remains separate from server board records. Production cookie, origin and secret configuration is described in [security documentation](docs/SECURITY.md).
+The **Boards** button opens the account dashboard. Registration, sign-in and shared server boards require the backend and MongoDB. Open a server board to collaborate; the local SafeCanvas remains separate. See [real-time collaboration](docs/REALTIME_COLLABORATION.md) and [security documentation](docs/SECURITY.md).
 
 SafeCanvas automatically saves local revisions and supports checkpoints, recovery and portable backups. Browser site data can be cleared or evicted, so keep a separate backup. See [SafeCanvas](docs/SAFECANVAS.md) for recovery and storage details.
 

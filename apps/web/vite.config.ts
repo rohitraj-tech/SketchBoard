@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import { createHash } from 'node:crypto';
 
 export default defineConfig({
-  server: { proxy: { '/api': 'http://127.0.0.1:3001' } },
+  server: {
+    proxy: {
+      '/api': 'http://127.0.0.1:3001',
+      '/socket.io': { target: 'http://127.0.0.1:3001', ws: true },
+    },
+  },
   // The React plugin provides fast refresh during development and JSX transforms for production.
   plugins: [
     react(),

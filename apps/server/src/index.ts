@@ -3,10 +3,14 @@ import { environment } from './config/environment.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { log } from './config/logger.js';
 import type { Server } from 'node:http';
+import { createServer } from 'node:http';
+import { attachRealtime } from './realtime/socket.js';
+import type { Server as SocketServer } from 'socket.io';
 
 const shutdownTimeoutMs = 10000;
 let server: Server | undefined,
   stopping = false;
+let sockets: SocketServer | undefined;
 /** Stop accepting requests, drain existing connections, and then close the database. */
 async function shutdown(signal: string) {
   if (stopping) return;
@@ -18,6 +22,11 @@ async function shutdown(signal: string) {
   }, shutdownTimeoutMs);
   timer.unref();
   try {
+    // Disconnect long-lived sockets before waiting for the HTTP server to drain.
+    if (sockets) {
+      sockets.disconnectSockets(true);
+      sockets.engine.close();
+    }
     if (server)
       await new Promise<void>((resolve, reject) =>
         server!.close((error) => (error ? reject(error) : resolve())),
@@ -43,7 +52,9 @@ async function start() {
       await disconnectDatabase();
       return;
     }
-    server = createApp().listen(environment.PORT, () =>
+    server = createServer(createApp());
+    sockets = attachRealtime(server);
+    server.listen(environment.PORT, () =>
       log('info', 'server_listening', { port: environment.PORT }),
     );
     server.on('error', (error) => {

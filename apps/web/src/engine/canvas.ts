@@ -12,7 +12,7 @@ import { screenToWorld, type Viewport } from './viewport';
 export function mountCanvas(
   canvas: HTMLCanvasElement,
   commit: (draft: Draft) => void,
-  edit: (scene: Scene) => void,
+  edit: (scene: Scene, base: Scene) => void,
   notify: (count: number) => void,
 ) {
   const ctx = canvas.getContext('2d');
@@ -121,7 +121,7 @@ export function mountCanvas(
       input.setTool(tool, settings);
       selection.enable(tool === 'select');
       if (next === scene && nextCamera === camera && night === dark) return;
-      if (next !== scene || nextCamera !== camera) input.cancel();
+      if (nextCamera !== camera) input.cancel();
       if (next !== scene) selection.sync(next);
       else if (nextCamera !== camera) selection.cancel();
       scene = next;

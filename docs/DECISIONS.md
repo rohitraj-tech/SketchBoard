@@ -1,5 +1,9 @@
 # Engineering Decisions
 
+## Part 10
+
+Shared boards use individual versioned element operations, server sequencing and a board/user-scoped IndexedDB queue. MongoDB transactions commit the scene, sequence and accepted operation together. Room access is rechecked for every mutation. Rejected changes remain on the client rather than replacing the authoritative element. This is an optimistic conflict-detection model, not a CRDT.
+
 ## Part 9
 
 Authentication uses scrypt password hashes and short-lived access JWTs bound to revocable database sessions. A hashed single-use refresh token rotates atomically. Exact Origin checks and JSON-only mutation requests protect cookie-authenticated routes against cross-site form submissions. Server board records and the pre-existing local SafeCanvas remain separate until a sync protocol is implemented.
