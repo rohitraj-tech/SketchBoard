@@ -1,7 +1,7 @@
 import type { Point } from './geometry';
 import { beginGesture, type ToolSettings } from './gesture';
 import { defaultInk, type Draft, type ShapeKind } from './scene';
-export type Tool = ShapeKind | 'select';
+export type Tool = ShapeKind | 'select' | 'hand';
 
 /** Idle has no capture. Drawing owns one pointer and a private draft until release or cancellation. */
 export function bindInput(
@@ -24,7 +24,8 @@ export function bindInput(
   canvas.addEventListener(
     'pointerdown',
     (event) => {
-      if (active || tool === 'select' || event.button !== 0 || !event.isPrimary) return;
+      if (active || tool === 'select' || tool === 'hand' || event.button !== 0 || !event.isPrimary)
+        return;
       const start = point(event);
       canvas.setPointerCapture(event.pointerId);
       active = { pointer: event.pointerId, gesture: beginGesture(tool, start, settings) };

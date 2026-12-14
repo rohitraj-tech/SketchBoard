@@ -111,9 +111,18 @@ input:focus-visible {
 .studio[data-theme='dark'][data-paper='sage'] {
   --paper: #222e28;
 }
-.studio[data-grid='true'] {
+.studio[data-grid='true'] .board-area {
   background-image: radial-gradient(var(--dot) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+.studio .board-area {
+  overflow: clip;
+}
+.drawing-layer canvas[data-hand='true'] {
+  cursor: grab;
+}
+.drawing-layer canvas[data-hand='true']:active {
+  cursor: grabbing;
 }
 header,
 footer,

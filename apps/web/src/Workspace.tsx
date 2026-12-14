@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrawingCanvas } from './DrawingCanvas';
+import { useNavigation } from './useNavigation';
+import { editorKey, maxZoom, minZoom } from './engine/navigation';
+import { gridStep } from './engine/snapping';
 import { commands, type SelectionPort } from './engine/selection';
 import type { Scene } from './engine/scene';
 import type { Tool } from './engine/input';
@@ -13,6 +16,8 @@ import {
   Diamond,
   Eraser,
   Grid2X2,
+  Hand,
+  Scan,
   Keyboard,
   Layers3,
   Menu,
@@ -53,26 +58,42 @@ export default function Workspace() {
   );
   const [dark, setDark] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(100);
+  const [snap, setSnap] = useState(false);
+  const { area, camera, step, pan, fit, reset } = useNavigation(board.scene, tool === 'hand');
+  const zoom = Math.round(camera.scale * 100);
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(() => window.matchMedia('(min-width: 900px)').matches);
   const dialog = useRef<HTMLDialogElement>(null);
   const menuArea = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const node = board.example ? selected : null;
-  const changeZoom = (step: number) =>
-    setZoom((value) => Math.max(50, Math.min(150, value + step)));
   useEffect(() => {
     function key(event: KeyboardEvent) {
       // Respect text editing, browser shortcuts and native modal keyboard navigation.
-      if (
-        event.target instanceof HTMLInputElement ||
-        dialog.current?.open ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      )
+      if (!editorKey(event) || event.altKey) return;
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'z' || key === 'y') {
+          event.preventDefault();
+          dispatch({ type: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
+        }
         return;
+      }
+      if (event.key.toLowerCase() === 'h') setTool('hand');
+      if (event.key.toLowerCase() === 'v') setTool('select');
+      if (event.key === '0') reset();
+      if (event.key.toLowerCase() === 'f') fit();
+      const arrows: Record<string, [number, number]> = {
+        ArrowLeft: [64, 0],
+        ArrowRight: [-64, 0],
+        ArrowUp: [0, 64],
+        ArrowDown: [0, -64],
+      };
+      const direction = arrows[event.key];
+      if (direction) {
+        event.preventDefault();
+        pan(...direction);
+      }
       if (event.key === '?') {
         setMenu(false);
         dialog.current?.showModal();
@@ -82,8 +103,8 @@ export default function Workspace() {
         setMenu(false);
         setSelected(null);
       }
-      if (event.key === '+') changeZoom(10);
-      if (event.key === '-') changeZoom(-10);
+      if (event.key === '+' || event.key === '=') step(0.1);
+      if (event.key === '-') step(-0.1);
     }
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !menuArea.current?.contains(event.target)) setMenu(false);
@@ -94,7 +115,7 @@ export default function Workspace() {
       window.removeEventListener('keydown', key);
       window.removeEventListener('pointerdown', dismiss);
     };
-  }, [menu]);
+  }, [menu, pan, step, fit, reset, dispatch]);
   function toggleExample() {
     const clear = board.example || board.scene.elements.length > 0;
     dispatch({ type: 'edit', patch: { example: !clear, scene: emptyScene } });
@@ -191,6 +212,9 @@ export default function Workspace() {
           <MousePointer2 />
         </Control>
         <span className="divider" />
+        <Control label="Hand" pressed={tool === 'hand'} onClick={() => setTool('hand')}>
+          <Hand />
+        </Control>
         {(
           [
             [Square, 'Rectangle', 'rectangle'],
@@ -217,12 +241,21 @@ export default function Workspace() {
           </Control>
         ))}
       </nav>
-      <section className="viewport" aria-label="Whiteboard canvas" data-panel={panel}>
+      <section
+        ref={area}
+        className="viewport board-area"
+        aria-label="Whiteboard canvas"
+        data-panel={panel}
+        style={{
+          backgroundSize: `${gridStep * camera.scale}px ${gridStep * camera.scale}px`,
+          backgroundPosition: `calc(50% + ${camera.pan.x}px) calc(50% + ${camera.pan.y}px)`,
+        }}
+      >
         {board.example ? (
           <Diagram
             selected={node}
             title={board.title}
-            zoom={zoom}
+            camera={camera}
             onSelect={(name) => {
               setSelected(name);
               setPanel(true);
@@ -238,7 +271,8 @@ export default function Workspace() {
       </section>
       <DrawingCanvas
         scene={board.scene}
-        zoom={zoom}
+        camera={camera}
+        snap={snap}
         tool={tool}
         dark={dark}
         panel={panel}
@@ -256,7 +290,26 @@ export default function Workspace() {
             <X />
           </Control>
         </div>
-        {tool !== 'select' ? (
+        {tool === 'hand' && (
+          <div className="properties">
+            <h2>Pan view</h2>
+            <div className="selection-actions">
+              {(
+                [
+                  ['Left', 64, 0],
+                  ['Right', -64, 0],
+                  ['Up', 0, 64],
+                  ['Down', 0, -64],
+                ] as const
+              ).map(([name, x, y]) => (
+                <button key={name} onClick={() => pan(x, y)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {tool !== 'select' && tool !== 'hand' ? (
           <ToolProperties tool={tool} settings={settings} change={setSettings} />
         ) : count ? (
           <div className="properties">
@@ -315,6 +368,15 @@ export default function Workspace() {
                     onClick={() => dispatch({ type: 'edit', patch: { grid: !board.grid } })}
                   />
                 </div>
+                <div className="setting">
+                  Snap &amp; align
+                  <button
+                    role="switch"
+                    aria-label="Snap and align"
+                    aria-checked={snap}
+                    onClick={() => setSnap(!snap)}
+                  />
+                </div>
               </>
             )}
           </div>
@@ -338,14 +400,25 @@ export default function Workspace() {
       <footer>
         <div className="bottom-controls">
           <div className="surface group">
-            <Control label="Zoom out" unavailable={zoom <= 50} onClick={() => changeZoom(-10)}>
+            <Control
+              label="Zoom out"
+              unavailable={camera.scale <= minZoom}
+              onClick={() => step(-0.1)}
+            >
               <Minus />
             </Control>
-            <button className="zoom" aria-label="Reset zoom" onClick={() => setZoom(100)}>
+            <button className="zoom" aria-label="Reset zoom" onClick={reset}>
               {zoom}%
             </button>
-            <Control label="Zoom in" unavailable={zoom >= 150} onClick={() => changeZoom(10)}>
+            <Control
+              label="Zoom in"
+              unavailable={camera.scale >= maxZoom}
+              onClick={() => step(0.1)}
+            >
               <Plus />
+            </Control>
+            <Control label="Zoom to fit" onClick={fit}>
+              <Scan />
             </Control>
           </div>
           <div className="surface group">
@@ -384,6 +457,10 @@ export default function Workspace() {
         </div>
         {[
           ['Zoom in', '+'],
+          ['Pan / select', 'H / V'],
+          ['Pan viewport', 'Arrow keys'],
+          ['Fit / reset view', 'F / 0'],
+          ['Undo / redo', 'Ctrl or ⌘ + (Shift) Z'],
           ['Zoom out', '−'],
           ['Clear selection / close', 'Esc'],
           ['Keyboard shortcuts', '?'],

@@ -1,5 +1,11 @@
 # Progress
 
+## Part 6 — Editor history and navigation
+
+Reversible commands retain the last 50 document edits. A completed drawing or selection gesture commits once. Camera navigation preserves redo, and a new document edit clears it. The hand tool, directional controls, cursor-centered wheel zoom, reset and fit share one camera across the native canvas and starter map. Optional grid snapping and edge/center guides assist placement.
+
+Local verification passed for formatting, lint, strict typechecking, both production builds, 19 Vitest tests and 11 Chrome browser tests. Checks cover bounded history and repeated replay, cursor anchoring, pan and reset, shortcut handling during text entry, and a rendered alignment guide followed by single-step undo.
+
 ## Part 5 — Selection and transformations
 
 Canvas elements support topmost hit selection, Shift-click multi-selection, drag, corner resize, rotation, grouping, duplication, board-local copy/paste, deletion and front/back layer ordering. Arrow endpoints bind to shapes and labels. Transform previews commit one undoable snapshot on release.

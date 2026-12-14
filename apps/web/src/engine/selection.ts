@@ -1,4 +1,6 @@
 import type { Point } from './geometry';
+import { editorKey } from './navigation';
+import { snapMove, type Guides } from './snapping';
 import { pick, selectionBox, type Box } from './picking';
 import { copies, gestureMatrix, handles, resolve, transform, type Handle } from './edits';
 import type { Scene, Shape } from './scene';
@@ -28,6 +30,7 @@ export function bindSelection(
   dirty: () => void,
   commit: (s: Scene) => void,
   notify: (count: number) => void,
+  snap: () => boolean,
 ) {
   let enabled = false,
     ids = new Set<string>(),
@@ -35,6 +38,8 @@ export function bindSelection(
     preview: Scene | null = null;
   let clipboard: readonly Shape[] = [],
     pasteStep = 1;
+  let guides: Guides = {},
+    targets: Box[] = [];
   const listeners = new AbortController(),
     signal = listeners.signal;
   const items = (scene: Scene) => scene.elements.filter((s) => ids.has(s.id));
@@ -56,6 +61,8 @@ export function bindSelection(
     const id = drag?.pointer;
     drag = null;
     preview = null;
+    guides = {};
+    targets = [];
     if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     dirty();
   }
@@ -176,12 +183,26 @@ export function bindSelection(
       e.stopPropagation();
       canvas.setPointerCapture(e.pointerId);
       drag = { source: scene, pointer: e.pointerId, start: p, box: current, handle };
+      if (snap() && handle === 'move')
+        targets = scene.elements
+          .filter((s) => !ids.has(s.id) && s.kind !== 'eraser')
+          .map((s) => selectionBox([s])!);
     },
     { capture: true, signal },
   );
   function move(e: PointerEvent) {
     if (!drag || drag.pointer !== e.pointerId) return;
-    const p = point(e);
+    let p = point(e);
+    if (snap() && drag.handle === 'move' && (p.x !== drag.start.x || p.y !== drag.start.y)) {
+      const result = snapMove(
+        drag.box,
+        { x: p.x - drag.start.x, y: p.y - drag.start.y },
+        targets,
+        zoom(),
+      );
+      guides = result.guides;
+      p = { x: drag.start.x + result.offset.x, y: drag.start.y + result.offset.y };
+    } else guides = {};
     preview =
       p.x === drag.start.x && p.y === drag.start.y
         ? null
@@ -212,13 +233,7 @@ export function bindSelection(
   window.addEventListener(
     'keydown',
     (e) => {
-      if (
-        !enabled ||
-        document.querySelector('dialog[open]') ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
-        return;
+      if (!enabled || !editorKey(e)) return;
       if (e.key === 'Escape') {
         cancel();
         select([]);
@@ -245,6 +260,9 @@ export function bindSelection(
   );
   return {
     command,
+    get guides() {
+      return guides;
+    },
     sync,
     cancel,
     get preview() {

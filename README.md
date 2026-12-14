@@ -10,6 +10,14 @@ Choose Select and click a drawn element. Shift-click adds or removes elements fr
 
 Copy and paste use a clipboard local to the open board. Use Ctrl (Command on macOS) with C, V, D or G for copy, paste, duplicate or group. Add Shift to the group shortcut to ungroup. Delete removes the selection. To bind an arrow, draw its endpoint on a rectangle, ellipse, diamond or text label. The contact point follows later transforms of that target.
 
+## Editor navigation
+
+Drag with Hand (`H`) to pan the board, or use the arrow keys. Scroll over the board to zoom around the cursor. The zoom buttons scale around the viewport center. Press `F` to fit the starter map and drawing, `0` to return home at 100%, and `V` to select again.
+
+In canvas Properties, enable **Snap & align** to snap geometric drawing points to the 18-unit grid. Moving a selection aligns its edges or center to nearby elements. A temporary guide marks the alignment. Pencil and eraser paths remain freehand.
+
+Undo uses Ctrl/Command+Z. Redo uses Ctrl/Command+Shift+Z or Ctrl+Y. Up to 50 document commands are retained. Pan, zoom, fit and snapping preferences preserve both history stacks.
+
 ## Prerequisites
 
 - Node.js 24 or later

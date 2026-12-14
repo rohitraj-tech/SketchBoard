@@ -1,5 +1,11 @@
 # Engineering Decisions
 
+## Part 6
+
+Completed document edits produce a forward command and its inverse. Each stores the changed fields, element records, removed IDs and, when necessary, layer order. History shares immutable geometry with the scene. Its limit is 50 commands across undo and redo; memory per command depends on the size of the edit.
+
+Camera translation uses CSS pixels relative to the viewport center. Canvas input, the starter map and the repeating grid share this reference. Snap candidates for a selection move are measured at pointer down. During the drag, a six-screen-pixel tolerance keeps alignment consistent across zoom levels.
+
 ## Part 5
 
 Each canvas element can carry a six-number affine matrix. Edits compose a world-space transform with the saved matrix, preserving original path samples and text geometry across previews and undo. Selection uses reverse paint order, a world-space bounding-box filter and a shape-specific test. Group members share an ID while retaining their individual layer positions.

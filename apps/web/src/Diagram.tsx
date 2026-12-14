@@ -1,5 +1,6 @@
 import { Compass, Diamond, Flag, Layers3 } from 'lucide-react';
 import { branches } from './useBoard';
+import type { Camera } from './engine/navigation';
 
 const symbols = [Compass, Diamond, Flag] as const;
 
@@ -8,16 +9,19 @@ export function Diagram({
   title,
   selected,
   onSelect,
-  zoom,
+  camera,
 }: {
   title: string;
   selected: string | null;
   onSelect: (name: string) => void;
-  zoom: number;
+  camera: Camera;
 }) {
   return (
     <div className="map-frame">
-      <div className="map" style={{ scale: String(zoom / 100) }}>
+      <div
+        className="map"
+        style={{ scale: String(camera.scale), translate: `${camera.pan.x}px ${camera.pan.y}px` }}
+      >
         <div className="map-heading">
           <p>
             FIG. 01 <span>/</span> STRATEGY MAP

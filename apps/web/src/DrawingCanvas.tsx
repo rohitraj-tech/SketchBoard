@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { mountCanvas } from './engine/canvas';
+import type { Camera } from './engine/navigation';
 import type { SelectionPort } from './engine/selection';
 import type { RefObject } from 'react';
 import type { Tool } from './engine/input';
@@ -10,7 +11,8 @@ import type { ToolSettings } from './engine/gesture';
 /** React supplies document snapshots. Native pointer previews and frame scheduling stay inside the engine. */
 export function DrawingCanvas({
   scene,
-  zoom,
+  camera,
+  snap,
   tool,
   dark,
   panel,
@@ -21,7 +23,8 @@ export function DrawingCanvas({
   port,
 }: {
   scene: Scene;
-  zoom: number;
+  camera: Camera;
+  snap: boolean;
   tool: Tool;
   dark: boolean;
   panel: boolean;
@@ -45,11 +48,16 @@ export function DrawingCanvas({
     };
   }, [onCommit, edit, notify, port]);
   useLayoutEffect(() => {
-    engine.current?.update(scene, zoom / 100, tool, dark, settings);
-  }, [scene, zoom, tool, dark, onCommit, settings]);
+    engine.current?.update(scene, camera, tool, dark, settings, snap);
+  }, [scene, camera, tool, dark, onCommit, settings, snap]);
   return (
     <div className="viewport drawing-layer" data-panel={panel}>
-      <canvas aria-label="Shape drawing surface" ref={element} data-drawing={tool !== 'select'} />
+      <canvas
+        aria-label="Shape drawing surface"
+        ref={element}
+        data-hand={tool === 'hand'}
+        data-drawing={tool !== 'select'}
+      />
     </div>
   );
 }
