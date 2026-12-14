@@ -21,6 +21,11 @@ if (existsSync(environmentFilePath)) {
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  MONGODB_URI: z
+    .string()
+    .min(1)
+    .refine((value) => /^mongodb(\+srv)?:\/\//.test(value), 'Must be a MongoDB URI.')
+    .default('mongodb://127.0.0.1:27017/sketchboard'),
 });
 
 /** Raised when startup configuration is invalid and the server cannot safely start. */

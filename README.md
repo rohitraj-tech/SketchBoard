@@ -27,6 +27,8 @@ Undo uses Ctrl/Command+Z. Redo uses Ctrl/Command+Shift+Z or Ctrl+Y. Up to 50 doc
 
 ## Getting started
 
+The backend requires a running MongoDB instance. For local development, set `MONGODB_URI` as shown in `.env.example`, then run `npm run db:index --workspace @sketchboard/server` once before starting the services. See [API](docs/API.md) and [database architecture](docs/DATABASE.md). Do not commit a credential-bearing URI.
+
 1. Copy `.env.example` to `.env` and adjust values when needed.
 2. Run `npm install`.
 3. Run `npm run dev`.

@@ -1,5 +1,11 @@
 # Progress
 
+## Part 8 — Backend architecture
+
+Added MongoDB/Mongoose models and indexes, connection lifecycle, structured request logs and request IDs, validated keyset pagination, operational routes, error middleware, shared contracts and integration tests. Board data endpoints and collaboration operation writes await authentication, authorization and protocol validation.
+
+Verification passed: formatting, lint, strict typechecking, 44 Vitest tests including an isolated MongoDB replica-set integration suite, both production builds and 44 Chrome browser tests. No local MongoDB service was preinstalled; integration tests used mongodb-memory-server. The dependency audit reports one high-severity Zod runtime advisory and three development dependency advisories. npm's proposed fix upgrades major versions and was not applied in this milestone.
+
 ## Part 7 — SafeCanvas
 
 Implemented transactional IndexedDB revisions, named checkpoints, previews, non-destructive restore, import/export, portable backups, offline app-shell caching and quota/error feedback. See [SAFECANVAS.md](SAFECANVAS.md) for retention and recovery limits.

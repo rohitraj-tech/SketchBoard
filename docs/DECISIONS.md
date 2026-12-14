@@ -1,5 +1,9 @@
 # Engineering Decisions
 
+## Part 8
+
+The Express process connects to MongoDB before listening, with index creation as an explicit deployment step. Operational probes are public; board access is deliberately not routed until an authenticated identity and authorization layer exist. The membership repository performs bounded keyset pagination and returns projected metadata. A replica-set test verifies transaction rollback and uniqueness constraints.
+
 ## Part 7
 
 SafeCanvas retains versioned board snapshots in IndexedDB, with the head pointer and revision changes in one strict-durability transaction. Optimistic autosaves are serialized and compare the durable head within the write transaction to reject stale tabs. Destructive operations wait for a checkpoint and replacement to commit before changing the editor. The production service worker precaches release assets so an installed shell can reopen offline.
