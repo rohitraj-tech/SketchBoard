@@ -1,5 +1,11 @@
 # Progress
 
+## Part 3 — Native Canvas 2D drawing engine
+
+Rectangle, ellipse and line drawing now use a versioned scene, pointer capture and a dirty-frame scheduler. Completed drags enter board history. The application menu includes a reproducible shape sample.
+
+Local verification passed for formatting, lint, strict typechecking, both production builds, six Vitest tests and six browser tests. Browser assertions sampled rendered pixels at DPR 2 and exercised cancellation, commit, undo/redo and resize.
+
 ## Part 1 — Engineering workspace
 
 - [x] Workspace structure and shared package created.

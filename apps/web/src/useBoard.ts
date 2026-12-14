@@ -1,4 +1,5 @@
 import { useReducer } from 'react';
+import { appendShape, emptyScene, type Shape } from './engine/scene';
 
 export const branches = [
   { name: 'Discover', detail: 'Research & insights', tone: 'mint' },
@@ -6,14 +7,28 @@ export const branches = [
   { name: 'Deliver', detail: 'Build & launch', tone: 'blue' },
 ] as const;
 
-const initial = { example: true, grid: true, paper: 'neutral', title: 'Product strategy' };
+const initial = {
+  example: true,
+  scene: emptyScene,
+  grid: true,
+  paper: 'neutral',
+  title: 'Product strategy',
+};
 type Board = typeof initial;
 type History = { present: Board; past: Board[]; future: Board[] };
-type Action = { type: 'edit'; patch: Partial<Board> } | { type: 'undo' | 'redo' };
+type Action =
+  | { type: 'draw'; shape: Shape }
+  | { type: 'edit'; patch: Partial<Board> }
+  | { type: 'undo' | 'redo' };
 
 /** Keep document edits undoable while transient selection, zoom and open panels stay independent. */
 function reduce(history: History, action: Action): History {
   const { past, present, future } = history;
+  if (action.type === 'draw')
+    return reduce(history, {
+      type: 'edit',
+      patch: { scene: appendShape(present.scene, action.shape) },
+    });
   if (action.type === 'edit') {
     const next = { ...present, ...action.patch };
     if (

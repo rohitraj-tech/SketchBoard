@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DrawingCanvas } from './DrawingCanvas';
+import type { Tool } from './engine/input';
+import type { Draft } from './engine/render';
+import { emptyScene, sampleScene } from './engine/scene';
 import {
   ArrowUpRight,
   Circle,
@@ -28,9 +32,7 @@ import { Control } from './Control';
 import { branches, useBoard } from './useBoard';
 
 const unavailableTools = [
-  [Square, 'Rectangle'],
   [Diamond, 'Diamond'],
-  [Circle, 'Ellipse'],
   [ArrowUpRight, 'Arrow'],
   [PenLine, 'Pencil'],
   [Type, 'Text'],
@@ -40,6 +42,11 @@ const unavailableTools = [
 export default function Workspace() {
   const [history, dispatch] = useBoard();
   const board = history.present;
+  const [tool, setTool] = useState<Tool>('select');
+  const commit = useCallback(
+    (draft: Draft) => dispatch({ type: 'draw', shape: { ...draft, id: crypto.randomUUID() } }),
+    [dispatch],
+  );
   const [dark, setDark] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
@@ -85,7 +92,9 @@ export default function Workspace() {
     };
   }, [menu]);
   function toggleExample() {
-    dispatch({ type: 'edit', patch: { example: !board.example } });
+    const clear = board.example || board.scene.elements.length > 0;
+    dispatch({ type: 'edit', patch: { example: !clear, scene: emptyScene } });
+    setTool('select');
     setSelected(null);
     setMenu(false);
     menuButton.current?.focus();
@@ -117,7 +126,18 @@ export default function Workspace() {
           {menu && (
             <div className="dropdown">
               <button onClick={toggleExample}>
-                {board.example ? 'Clear canvas' : 'Load starter map'}
+                {board.example || board.scene.elements.length ? 'Clear canvas' : 'Load starter map'}
+              </button>
+              <button
+                onClick={() => {
+                  dispatch({ type: 'edit', patch: { example: false, scene: sampleScene } });
+                  setTool('select');
+                  setSelected(null);
+                  setMenu(false);
+                  menuButton.current?.focus();
+                }}
+              >
+                Load shape sample
               </button>
               <button
                 onClick={() => {
@@ -146,10 +166,36 @@ export default function Workspace() {
         </div>
       </header>
       <nav className="toolbar surface" aria-label="Drawing tools">
-        <Control label="Select" pressed={true} onClick={() => setSelected(null)}>
+        <Control
+          label="Select"
+          pressed={tool === 'select'}
+          onClick={() => {
+            setTool('select');
+            setSelected(null);
+          }}
+        >
           <MousePointer2 />
         </Control>
         <span className="divider" />
+        {(
+          [
+            [Square, 'Rectangle', 'rectangle'],
+            [Circle, 'Ellipse', 'ellipse'],
+            [Minus, 'Line', 'line'],
+          ] as const
+        ).map(([Icon, label, kind]) => (
+          <Control
+            key={kind}
+            label={label}
+            pressed={tool === kind}
+            onClick={() => {
+              setTool(kind);
+              setSelected(null);
+            }}
+          >
+            <Icon />
+          </Control>
+        ))}
         {unavailableTools.map(([Icon, name]) => (
           <Control key={name} label={name} unavailable>
             <Icon />
@@ -167,14 +213,22 @@ export default function Workspace() {
               setPanel(true);
             }}
           />
-        ) : (
+        ) : board.scene.elements.length === 0 && tool === 'select' ? (
           <div className="empty">
             <Layers3 />
             <h1>Empty canvas</h1>
             <button onClick={toggleExample}>Load starter map</button>
           </div>
-        )}
+        ) : null}
       </section>
+      <DrawingCanvas
+        scene={board.scene}
+        zoom={zoom}
+        tool={tool}
+        dark={dark}
+        panel={panel}
+        onCommit={commit}
+      />
       <aside className="inspector surface" hidden={!panel} aria-label="Properties">
         <div className="section-head">
           <SlidersHorizontal size={16} />

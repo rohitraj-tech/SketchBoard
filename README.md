@@ -1,6 +1,6 @@
 # SketchBoard
 
-SketchBoard opens a local whiteboard with a selectable launch strategy map. Select a node to inspect it, edit the central label, or open Properties to adjust the canvas. The menu can clear or restore the starter map. Press `?` for shortcuts. Edits last for the current session. Drawing, collaboration, and sharing controls are marked unavailable.
+SketchBoard opens a local whiteboard with a selectable launch strategy map. Use Select to inspect a map node, or choose Rectangle, Ellipse, or Line and drag on the canvas. Release to commit a shape, or press Escape during the drag to discard it. The application menu can clear the canvas, restore the starter map, or load a three-shape sample. Undo and redo apply to these edits. Zoom uses the centre of the drawing surface as its origin. Edits last for the current session.
 
 ## Prerequisites
 

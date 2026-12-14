@@ -1,5 +1,11 @@
 # Engineering Decisions
 
+## Part 3
+
+The drawing engine lives in `apps/web/src/engine`. Versioned scene snapshots store ordered shape records with stable IDs and world-space endpoints. Undo reuses snapshots, while pointer movement updates a private draft and requests one animation frame. The renderer replays the committed records followed by the draft. The React adapter supplies snapshots, zoom and theme, and disposes the native engine when the canvas unmounts.
+
+The starter strategy map remains an accessible HTML layer. The native drawing surface intercepts pointer input only while a shape tool is active. Drawn shapes support creation and document history in this release.
+
 ## Part 2
 
 The starter diagram uses semantic buttons so pointer and keyboard users can inspect the same nodes. Document edits use bounded snapshot history. Theme, zoom and selection belong to the view and stay outside undo history. The local session indicator describes the board's actual connection mode.

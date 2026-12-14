@@ -62,7 +62,7 @@ for (const width of [320, 768, 1440]) {
     }
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Reset zoom' })).toHaveText('110%');
-    await expect(page.getByRole('button', { name: 'Rectangle (unavailable)' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Rectangle', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Share' })).toBeDisabled();
   });
 }
