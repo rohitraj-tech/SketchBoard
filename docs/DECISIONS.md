@@ -77,3 +77,7 @@ Reuse the existing bounded spatial-hash fallback for unsafe integer coordinates,
 # Part 14 — Release preparation
 
 Serve the production frontend, API and Socket.IO from one Express origin to match strict cookies and the existing client URLs. Keep proxy trust explicit and disabled by default. A single server instance is required by the current room registry. Document low-cost hosting as an option with verified limits, not as a deployed or production-ready service.
+
+## Test runner reliability
+
+Use Vitest 4.1.12 with the existing Vite 6 toolchain. Serialize test files so the two disposable MongoDB replica sets do not start concurrently. This trades test throughput for lower peak resource use. The database tests still run competing writes inside a single test.
