@@ -76,3 +76,65 @@ test('zoomed selection supports move, group editing, clipboard and undo', async 
   await click(107, 32);
   await expect(page.getByRole('heading', { name: '1 selected' })).toBeVisible();
 });
+
+test('paste waits for a pending deletion checkpoint before selecting the copy', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Application menu' }).click();
+  await page.getByRole('button', { name: 'Load shape sample' }).click();
+  await expect(page.getByRole('button', { name: 'SafeCanvas: Saved' })).toBeVisible();
+  const box = await page.locator('canvas').boundingBox();
+  if (!box) throw Error('Missing canvas');
+  const x = box.x + box.width / 2 - 75,
+    y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+
+  // Hold a competing transaction until the paste has been dispatched. This forces
+  // the slow-checkpoint ordering seen on CI without guessing an IndexedDB delay.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('SketchBoard-SafeCanvas');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('meta', 'readwrite');
+          tx.oncomplete = () => db.close();
+          tx.onabort = () => reject(tx.error);
+          let hold = true;
+          window.addEventListener(
+            'release-checkpoint',
+            () => {
+              hold = false;
+            },
+            { once: true },
+          );
+          const read = () => {
+            tx.objectStore('meta').get('head').onsuccess = () => {
+              resolve();
+              if (hold) read();
+            };
+          };
+          read();
+        };
+      }),
+  );
+  try {
+    await page.keyboard.press('Delete');
+    await expect(page.locator('main.studio')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Control+v');
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event('release-checkpoint')));
+  }
+  await expect(page.locator('main.studio')).not.toHaveAttribute('inert', '');
+  await expect(page.getByRole('heading', { name: '1 selected' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send to back', exact: true }).click();
+  // Undo only the layer change and the paste. The original must still be deleted.
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('button', { name: 'SafeCanvas: Saved' })).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('heading', { name: '1 selected' })).toHaveCount(0);
+});

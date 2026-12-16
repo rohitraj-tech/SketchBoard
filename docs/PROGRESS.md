@@ -97,3 +97,7 @@ Reproduced and fixed a stale first snapshot in a controlled client test. Added r
 All 82 Vitest and integration tests passed in the final full run. A previous MongoDB startup exited with code 48 and skipped six tests. Those six also passed separately. The cause of the startup failure is unconfirmed. All 49 tracked Chrome tests passed alongside an additional local verification. The production build and local smoke test passed. Both final 110-client bursts delivered every expected operation ID to every client. Acknowledgement p95 varied between 2.76 and 6.31 seconds.
 
 The service remains single-instance. Hosted deployment, external monitoring, backup restoration and sustained staging load still need verification.
+
+## Staging checks — paste after deletion
+
+Reproduced the selection failure from CI run 49865662264 by holding an IndexedDB transaction open. The editor now defers a pending paste until the exact deletion commits. All three selection tests passed twice in local Chrome after the fix.

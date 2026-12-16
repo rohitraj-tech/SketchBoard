@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { SafePanel } from './safe/SafePanel';
 import { SafeSession } from './safe/session';
 import { DrawingCanvas } from './DrawingCanvas';
@@ -102,10 +109,38 @@ function Editor({ session }: { session: SafeSession }) {
   const board = history.present;
   const port = useRef<SelectionPort | null>(null);
   const [count, setCount] = useState(0);
+  const pendingDelete = useRef<{ scene: Scene; paste: boolean } | null>(null);
   const edit = useCallback(
-    (scene: Scene) => dispatch({ type: 'edit', patch: { scene } }),
-    [dispatch],
+    (scene: Scene) => {
+      const before = session.read();
+      if (before.locked) return;
+      if (scene.elements.length < before.history.present.scene.elements.length)
+        pendingDelete.current = { scene, paste: false };
+      dispatch({ type: 'edit', patch: { scene } });
+    },
+    [dispatch, session],
   );
+  useEffect(() => {
+    // The inert workspace blocks pointer input, but window shortcuts can still
+    // reach the engine while IndexedDB is committing the deletion checkpoint.
+    function deferPaste(event: KeyboardEvent) {
+      if (!session.read().locked || !editorKey(event)) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        if (pendingDelete.current && !event.repeat) pendingDelete.current.paste = true;
+      }
+    }
+    window.addEventListener('keydown', deferPaste, true);
+    return () => window.removeEventListener('keydown', deferPaste, true);
+  }, [session]);
+  useLayoutEffect(() => {
+    if (safe.locked) return;
+    const deletion = pendingDelete.current;
+    pendingDelete.current = null;
+    // Child layout effects have now synchronized the engine. Only replay on
+    // the exact committed scene, never on a failed or replaced board.
+    if (deletion?.paste && board.scene === deletion.scene) port.current?.command('Paste');
+  }, [safe.locked, board.scene]);
   const [tool, setTool] = useState<Tool>('select');
   const [settings, setSettings] = useState({ ink: defaultInk, text: 'Text' });
   const commit = useCallback(

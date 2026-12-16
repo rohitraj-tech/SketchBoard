@@ -35,3 +35,7 @@ The database accepted a connection but did not report a transaction-capable topo
 ## Slow acknowledgements when many editors join one room
 
 The original server checked each recipient sequentially and launched competing transactions on the same board. The current server batches recipient checks, coalesces cursors and orders writes per board. Use `npm run test:load` to reproduce the local burst. If delivery checks fail, inspect `broadcast_authorization_failed` and database health. Never log raw cookies or document contents.
+
+## Pasted selection disappears after deletion
+
+The SafeCanvas checkpoint can still be pending when a keyboard paste reaches the window listener. The previous implementation selected copies even when the locked session ignored the edit. When the deletion completed, synchronization removed those nonexistent IDs. The local editor now intercepts the shortcut during the lock and applies one deferred paste after the canvas receives the committed deletion. An aborted deletion never triggers a paste. The selection regression holds a competing IndexedDB transaction open to reproduce the ordering.
