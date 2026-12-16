@@ -20,6 +20,7 @@
     "format:check": "prettier . --check",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "test:load": "tsx apps/server/test/load.ts",
     "test:ui": "playwright test",
     "test:watch": "vitest"
   },

@@ -1,16 +1,19 @@
 import { createApp } from './app.js';
 import { environment } from './config/environment.js';
-import { connectDatabase, disconnectDatabase } from './config/database.js';
+import {
+  connectDatabase,
+  disconnectDatabase,
+  requireTransactionTopology,
+} from './config/database.js';
 import { log } from './config/logger.js';
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';
 import { attachRealtime } from './realtime/socket.js';
-import type { Server as SocketServer } from 'socket.io';
 
 const shutdownTimeoutMs = 10000;
 let server: Server | undefined,
   stopping = false;
-let sockets: SocketServer | undefined;
+let sockets: ReturnType<typeof attachRealtime> | undefined;
 /** Stop accepting requests, drain existing connections, and then close the database. */
 async function shutdown(signal: string) {
   if (stopping) return;
@@ -31,6 +34,7 @@ async function shutdown(signal: string) {
       await new Promise<void>((resolve, reject) =>
         server!.close((error) => (error ? reject(error) : resolve())),
       );
+    await sockets?.drainWrites();
     await disconnectDatabase();
     clearTimeout(timer);
   } catch (error) {
@@ -47,6 +51,7 @@ process.once('SIGTERM', () => void shutdown('SIGTERM'));
 async function start() {
   try {
     await connectDatabase(environment.MONGODB_URI);
+    if (environment.NODE_ENV === 'production') await requireTransactionTopology();
     // A signal received while connecting prevents the listener from opening during shutdown.
     if (stopping) {
       await disconnectDatabase();

@@ -9,6 +9,7 @@ import type {
   BoardSnapshot,
   Participant,
   BoardOperation,
+  CursorUpdate,
 } from '@sketchboard/shared';
 import { boardId, cursorSchema, operationSchema } from './schema.js';
 import { acceptOperation, OperationConflict } from './operations.js';
@@ -17,10 +18,11 @@ import { log } from '../config/logger.js';
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 type Identity = {
   userId: string;
-  token: string;
+  sessionId: string;
+  expiresAt: number;
   participant: Participant;
   room?: string;
-  lastCursor: number;
+  cursor?: CursorUpdate;
 };
 class SessionError extends Error {}
 /** Attach once to the HTTP server. No client-supplied user identity or room role is trusted. */
@@ -32,30 +34,32 @@ export function attachRealtime(http: HttpServer) {
     maxHttpBufferSize: 512 * 1024,
   });
   const identities = new Map<string, Identity>();
-  const presenceGeneration = new Map<string, number>();
+  const presenceGeneration = new Map<string, symbol>();
+  const boardWrites = new Map<string, Promise<void>>();
+
+  // All operations on a board update one revision counter. Let the current write
+  // finish before another competes for that same MongoDB document. Other boards
+  // proceed independently. MongoDB still enforces atomicity and element versions.
+  async function inBoardOrder(room: string, write: () => Promise<void>) {
+    const previous = boardWrites.get(room) ?? Promise.resolve();
+    // A failed predecessor reports its own conflict and must not poison this queue.
+    const current = previous.then(write, write);
+    boardWrites.set(room, current);
+    try {
+      await current;
+    } finally {
+      if (boardWrites.get(room) === current) boardWrites.delete(room);
+    }
+  }
   async function principal(socket: AppSocket) {
     const state = identities.get(socket.id);
     if (!state) throw new SessionError('Session unavailable');
-    let claims: jwt.JwtPayload | string;
-    try {
-      claims = jwt.verify(state.token, environment.JWT_SECRET, {
-        algorithms: ['HS256'],
-        issuer: 'sketchboard',
-        audience: 'sketchboard-web',
-      });
-    } catch {
-      throw new SessionError('Session expired');
-    }
-    if (
-      typeof claims === 'string' ||
-      claims.sub !== state.userId ||
-      typeof claims.sid !== 'string' ||
-      !/^[a-f0-9]{24}$/i.test(claims.sid)
-    )
-      throw new SessionError('Invalid session');
+    // Only the handshake can assign these verified claims. Keep the expiration
+    // check on every event without retaining the raw bearer token in the registry.
+    if (state.expiresAt <= Date.now()) throw new SessionError('Session expired');
     if (
       !(await AuthSession.exists({
-        _id: claims.sid,
+        _id: state.sessionId,
         userId: state.userId,
         expiresAt: { $gt: new Date() },
       }))
@@ -81,6 +85,7 @@ export function attachRealtime(http: HttpServer) {
         typeof claims === 'string' ||
         typeof claims.sub !== 'string' ||
         typeof claims.sid !== 'string' ||
+        typeof claims.exp !== 'number' ||
         !/^[a-f0-9]{24}$/i.test(claims.sub) ||
         !/^[a-f0-9]{24}$/i.test(claims.sid)
       )
@@ -100,13 +105,13 @@ export function attachRealtime(http: HttpServer) {
       for (const ch of claims.sub) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
       socket.data.identity = {
         userId: claims.sub,
-        token: decodeURIComponent(token),
+        sessionId: claims.sid,
+        expiresAt: claims.exp * 1000,
         participant: {
           id: claims.sub,
           name: user.displayName,
           color: 'hsl(' + (hash % 360) + ' 62% 46%)',
         },
-        lastCursor: 0,
       } satisfies Identity;
       next();
     } catch {
@@ -114,11 +119,14 @@ export function attachRealtime(http: HttpServer) {
     }
   });
   function presence(room: string) {
-    const generation = (presenceGeneration.get(room) ?? 0) + 1;
+    // Coalesce simultaneous joins and disconnects. During shutdown the room
+    // empties in one turn, so no new database reads race connection teardown.
+    const generation = Symbol();
     presenceGeneration.set(room, generation);
     void (async () => {
-      const peers: AppSocket[] = [];
-      await authorized(room, (peer) => peers.push(peer));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      if (presenceGeneration.get(room) !== generation) return;
+      const peers = await authorizedPeers(room);
       // Slower database reads must not overwrite a newer join/leave notification.
       if (presenceGeneration.get(room) !== generation) return;
       const participants = [
@@ -130,26 +138,104 @@ export function attachRealtime(http: HttpServer) {
         ).values(),
       ];
       for (const peer of peers) peer.emit('presence:update', { boardId: room, participants });
-      if (!peers.length) presenceGeneration.delete(room);
+      presenceGeneration.delete(room);
     })().catch((error) =>
       log('error', 'presence_update_failed', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
       }),
     );
   }
-  async function authorized(room: string, send: (peer: AppSocket) => void) {
-    // A long-lived room is not an authorization grant: sessions and memberships can be revoked.
-    const peers = await io.in(room).fetchSockets();
-    for (const peer of peers) {
-      const local = io.sockets.sockets.get(peer.id);
-      if (!local) continue;
-      try {
-        const state = await principal(local);
-        if (!(await Membership.exists({ boardId: room, userId: state.userId })))
-          throw Error('Membership revoked');
-        send(local);
-      } catch {
-        local.disconnect(true);
+  async function authorizedPeers(room: string): Promise<AppSocket[]> {
+    // This server uses one in-process adapter. Copy the current recipients before
+    // awaiting I/O so a newly joined socket never inherits someone else's checks.
+    const recipients: { peer: AppSocket; state: Identity }[] = [];
+    for (const id of io.sockets.adapter.rooms.get(room) ?? []) {
+      const peer = io.sockets.sockets.get(id);
+      const state = identities.get(id);
+      if (peer && state?.room === room) recipients.push({ peer, state });
+    }
+    if (!recipients.length) return [];
+    const peers: AppSocket[] = [];
+
+    // Two indexed reads per broadcast replace two sequential reads per recipient.
+    // Results are scoped to this delivery only: logout and revocation must take
+    // effect on the next broadcast even when the socket remains connected.
+    try {
+      const [sessions, memberships] = await Promise.all([
+        AuthSession.find({ _id: { $in: recipients.map(({ state }) => state.sessionId) } })
+          .select('userId expiresAt')
+          .lean(),
+        Membership.find({
+          boardId: room,
+          userId: { $in: recipients.map(({ state }) => state.userId) },
+        })
+          .select('userId')
+          .lean(),
+      ]);
+      const active = new Map(sessions.map((session) => [String(session._id), session]));
+      const members = new Set(memberships.map((member) => String(member.userId)));
+      for (const { peer, state } of recipients) {
+        if (!peer.connected || state.room !== room || !peer.rooms.has(room)) continue;
+        const session = active.get(state.sessionId);
+        const now = Date.now();
+        if (
+          !session ||
+          String(session.userId) !== state.userId ||
+          session.expiresAt.getTime() <= now ||
+          state.expiresAt <= now ||
+          !members.has(state.userId)
+        ) {
+          peer.disconnect(true);
+          continue;
+        }
+        peers.push(peer);
+      }
+      return peers;
+    } catch (error) {
+      // The write may already be acknowledged. Force a fresh join and snapshot
+      // instead of reporting a conflict for an operation that actually committed.
+      log('error', 'broadcast_authorization_failed', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+      for (const { peer, state } of recipients) if (state.room === room) peer.disconnect(true);
+      return [];
+    }
+  }
+
+  // At most one pending position per sender and one authorization pass in flight
+  // per room. A slow database delays cursors instead of accumulating stale frames.
+  const cursorRooms = new Set<string>();
+  const cursorIntervalMs = 50;
+  function scheduleCursors(room: string) {
+    if (cursorRooms.has(room)) return;
+    cursorRooms.add(room);
+    setTimeout(() => {
+      void flushCursors(room).catch((error) =>
+        log('error', 'cursor_broadcast_failed', {
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        }),
+      );
+    }, cursorIntervalMs);
+  }
+  async function flushCursors(room: string) {
+    try {
+      // Filter both senders and recipients with the same current permission checks.
+      const peers = await authorizedPeers(room);
+      for (const sender of peers) {
+        const state = identities.get(sender.id);
+        if (state?.cursor?.boardId !== room) continue;
+        const update = { ...state.cursor, participant: state.participant };
+        delete state.cursor;
+        for (const peer of peers) if (peer !== sender) peer.emit('cursor:update', update);
+      }
+    } finally {
+      cursorRooms.delete(room);
+      // A new socket may have joined after the query captured the recipient list.
+      for (const id of io.sockets.adapter.rooms.get(room) ?? []) {
+        if (identities.get(id)?.cursor?.boardId === room) {
+          scheduleCursors(room);
+          break;
+        }
       }
     }
   }
@@ -165,11 +251,12 @@ export function attachRealtime(http: HttpServer) {
         if (!member) throw Error('Board access denied');
         if (state.room && state.room !== parsed) {
           const old = state.room;
+          delete state.cursor;
           delete state.room;
           await socket.leave(old);
           presence(old);
         }
-        // Subscribe before reading the snapshot. Sequence-aware clients buffer or resync after concurrent events.
+        // Subscribe before reading. A client that sees a newer commit first will request a newer snapshot.
         await socket.join(parsed);
         state.room = parsed;
         const board = await Board.findById(parsed).select('scene revision elementVersions').lean();
@@ -192,6 +279,7 @@ export function attachRealtime(http: HttpServer) {
         const state = identities.get(socket.id);
         if (state?.room) {
           const old = state.room;
+          delete state.cursor;
           delete state.room;
           await socket.leave(old);
           presence(old);
@@ -204,7 +292,10 @@ export function attachRealtime(http: HttpServer) {
             expectedVersion: 0,
             kind: 'delete',
           },
-          reason: error instanceof Error ? error.message : 'Unable to join board.',
+          reason:
+            error instanceof Error && error.message === 'Board access denied'
+              ? 'Board access denied'
+              : 'Unable to join board.',
         });
       }
     }
@@ -219,6 +310,7 @@ export function attachRealtime(http: HttpServer) {
         const state = identities.get(socket.id);
         if (state?.room === data?.boardId) {
           const old = state.room;
+          delete state.cursor;
           delete state.room;
           await socket.leave(old);
           presence(old);
@@ -243,14 +335,20 @@ export function attachRealtime(http: HttpServer) {
           }
           const op = parsed.data as BoardOperation;
           try {
-            const state = await principal(socket);
-            if (state.room !== op.boardId) throw new OperationConflict('Join the board first.');
-            const accepted = await acceptOperation(op, state.userId);
-            socket.emit('board:ack', accepted.committed);
-            // Rebroadcasting an already committed ID repairs a lost broadcast after a crash.
-            // Recipients discard sequences they have already applied.
-            await authorized(op.boardId, (peer) => {
-              if (peer.id !== socket.id) peer.emit('board:operation', accepted.committed);
+            if (identities.get(socket.id)?.room !== op.boardId)
+              throw new OperationConflict('Join the board first.');
+            await inBoardOrder(op.boardId, async () => {
+              // Recheck the session and room after waiting. Membership is checked
+              // inside the write transaction, including retries of earlier IDs.
+              const state = await principal(socket);
+              if (state.room !== op.boardId) throw new OperationConflict('Join the board first.');
+              const accepted = await acceptOperation(op, state.userId);
+              socket.emit('board:ack', accepted.committed);
+              // Rebroadcasting an already committed ID repairs a lost broadcast after a crash.
+              // Recipients discard sequences they have already applied.
+              for (const peer of await authorizedPeers(op.boardId)) {
+                if (peer.id !== socket.id) peer.emit('board:operation', accepted.committed);
+              }
             });
           } catch (error) {
             if (error instanceof SessionError) {
@@ -277,25 +375,11 @@ export function attachRealtime(http: HttpServer) {
       })();
     });
     socket.on('cursor:update', (data) => {
-      void (async () => {
-        const parsed = cursorSchema.safeParse(data);
-        if (!parsed.success) return;
-        const existing = identities.get(socket.id);
-        if (!existing || Date.now() - existing.lastCursor < 50) return;
-        existing.lastCursor = Date.now();
-        try {
-          const state = await principal(socket);
-          if (state.room !== parsed.data.boardId) return;
-          if (!(await Membership.exists({ boardId: state.room, userId: state.userId }))) return;
-          const room = state.room;
-          await authorized(room, (peer) => {
-            if (peer.id !== socket.id)
-              peer.emit('cursor:update', { ...parsed.data, participant: state.participant });
-          });
-        } catch {
-          socket.disconnect(true);
-        }
-      })();
+      const parsed = cursorSchema.safeParse(data);
+      const state = identities.get(socket.id);
+      if (!parsed.success || !state || state.room !== parsed.data.boardId) return;
+      state.cursor = parsed.data;
+      scheduleCursors(state.room);
     });
     socket.on('disconnect', () => {
       const state = identities.get(socket.id);
@@ -303,5 +387,11 @@ export function attachRealtime(http: HttpServer) {
       if (state?.room) presence(state.room);
     });
   });
-  return io;
+  // Disconnect first to stop admission, then await each board's last scheduled
+  // write. Earlier failures are reported by the submitting socket handler.
+  return Object.assign(io, {
+    async drainWrites() {
+      await Promise.allSettled([...boardWrites.values()]);
+    },
+  });
 }

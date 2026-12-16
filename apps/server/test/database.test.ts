@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
+import {
+  connectDatabase,
+  disconnectDatabase,
+  requireTransactionTopology,
+} from '../src/config/database.js';
 import {
   AcceptedOperation,
+  AuthSession,
   Board,
   BoardRevision,
   Membership,
@@ -13,6 +18,11 @@ import {
 import { listBoards } from '../src/services/boardService.js';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { createServer } from 'node:http';
+import { io, type Socket } from 'socket.io-client';
+import { environment } from '../src/config/environment.js';
+import { accessToken } from '../src/middleware/security.js';
+import { attachRealtime } from '../src/realtime/socket.js';
 import { acceptOperation } from '../src/realtime/operations.js';
 
 let mongo: MongoMemoryReplSet;
@@ -21,7 +31,7 @@ beforeAll(async () => {
   await connectDatabase(mongo.getUri());
   // Production index creation is a deliberate deployment step, not a side effect of connecting.
   await Promise.all(
-    [User, Board, Membership, BoardRevision, AcceptedOperation].map((model) =>
+    [User, Board, Membership, BoardRevision, AcceptedOperation, AuthSession].map((model) =>
       model.createIndexes(),
     ),
   );
@@ -102,6 +112,7 @@ describe('MongoDB data boundaries', () => {
     expect(await AcceptedOperation.countDocuments({ boardId: board._id })).toBe(1);
   });
   it('reports readiness when connected', async () => {
+    await requireTransactionTopology();
     const response = await request(createApp()).get('/ready');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ready', database: 'connected' });
@@ -182,3 +193,88 @@ describe('MongoDB data boundaries', () => {
     expect(await AcceptedOperation.countDocuments({ boardId: board._id })).toBe(1);
   });
 });
+
+it('stops delivery to revoked sessions and memberships in an active room', async () => {
+  const http = createServer();
+  const realtime = attachRealtime(http);
+  const clients: Socket[] = [];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(0, '127.0.0.1', resolve);
+    });
+    const address = http.address();
+    if (!address || typeof address === 'string') throw Error('Missing ephemeral port.');
+    const accounts = await User.insertMany(
+      ['author', 'revoked', 'logged-out', 'observer'].map((name) => ({
+        email: name + '@rooms.test',
+        displayName: name,
+      })),
+    );
+    const board = await Board.create({
+      ownerId: accounts[0]!._id,
+      title: 'Revocation',
+      scene: { version: 1, elements: [] },
+    });
+    const boardId = String(board._id);
+    for (const account of accounts) {
+      const userId = String(account._id);
+      await Membership.create({ boardId, userId, role: clients.length ? 'viewer' : 'owner' });
+      const session = await AuthSession.create({
+        userId,
+        tokenHash: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const client = io('http://127.0.0.1:' + address.port, {
+        transports: ['websocket'],
+        reconnection: false,
+        autoConnect: false,
+        extraHeaders: {
+          Origin: environment.FRONTEND_ORIGIN,
+          Cookie: 'access=' + accessToken(userId, String(session._id)),
+        },
+      });
+      clients.push(client);
+      await new Promise<void>((resolve, reject) => {
+        client.once('connect_error', reject);
+        client.once('connect', () => client.emit('board:join', { boardId }));
+        client.once('board:snapshot', () => resolve());
+        client.connect();
+      });
+    }
+    const author = clients[0]!,
+      revoked = clients[1]!,
+      loggedOut = clients[2]!,
+      observer = clients[3]!;
+    const received: string[] = [];
+    for (const client of [revoked, loggedOut]) {
+      client.on('board:operation', () => received.push('edit'));
+      client.on('cursor:update', () => received.push('cursor'));
+    }
+    await Membership.deleteOne({ boardId, userId: accounts[1]!._id });
+    await AuthSession.deleteOne({ userId: accounts[2]!._id });
+    const edit = new Promise((resolve) => observer.once('board:operation', resolve));
+    const cursor = new Promise((resolve) => observer.once('cursor:update', resolve));
+    // A rejected first operation must not stall the next valid write on the same board.
+    const conflict = new Promise((resolve) => author.once('board:conflict', resolve));
+    const op = {
+      boardId,
+      elementId: 'box',
+      expectedVersion: 0,
+      kind: 'put',
+      element: { id: 'box', kind: 'rectangle', start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
+    };
+    author.emit('board:operation', { ...op, operationId: crypto.randomUUID(), expectedVersion: 2 });
+    author.emit('board:operation', { ...op, operationId: crypto.randomUUID() });
+    author.emit('cursor:update', { boardId, x: 12, y: 34 });
+    await expect(conflict).resolves.toMatchObject({ currentVersion: 0 });
+    await expect(edit).resolves.toMatchObject({ sequence: 1 });
+    await expect(cursor).resolves.toMatchObject({ x: 12, y: 34 });
+    await expect.poll(() => revoked.disconnected && loggedOut.disconnected).toBe(true);
+    expect(received).toEqual([]);
+  } finally {
+    for (const client of clients) client.disconnect();
+    await realtime.close();
+    await realtime.drainWrites();
+  }
+}, 15000);
