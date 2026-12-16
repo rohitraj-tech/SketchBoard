@@ -8,6 +8,8 @@ test-results/
 .env
 .env.*
 !.env.example
+# Encrypted server backups must remain outside Git.
+*.sbdb
 
 # Tool and operating-system files.
 .vite/
