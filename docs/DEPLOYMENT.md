@@ -10,6 +10,8 @@ MongoDB Atlas [free clusters](https://www.mongodb.com/docs/atlas/reference/free-
 
 ## Build and configure
 
+Production startup checks MongoDB topology before listening. A standalone database causes startup to fail with `TransactionTopologyError`. A replica set or mongos passes this check, but the release still requires a verified transactional write and the correct indexes.
+
 1. Provision a private MongoDB replica set, a database user with only the required permissions and a controlled network path. Never commit connection strings or credentials.
 2. Install Node 24 and dependencies with `npm ci`, then run `npm run build`. This creates `apps/web/dist` and `apps/server/dist`.
 3. Set `NODE_ENV=production`, `PORT` (provided by the host), `MONGODB_URI`, a private random `JWT_SECRET` of at least 32 characters, and `FRONTEND_ORIGIN` equal to the exact public HTTPS origin. Set `TRUST_PROXY_HOPS` only after verifying the proxy chain and forwarded-header sanitization. Its default is zero.
@@ -20,3 +22,12 @@ MongoDB Atlas [free clusters](https://www.mongodb.com/docs/atlas/reference/free-
 For Render, use the repository root, Node 24, build command `npm ci && npm run build`, start command `npm start`, and `/health` for liveness. Set secrets through the provider's private environment settings. Index setup needs a separately authorized deployment step with database access; free Render services do not offer one-off jobs or shell access. If connecting to Atlas from a service without fixed egress IPs, do not assume a narrow IP allowlist will work; choose a suitable network arrangement and enforce strong authentication. This is a deployment recipe, not a claim that Render or Atlas was provisioned or tested for this repository.
 
 `/health` is process liveness and does not prove database readiness; monitor `/ready` separately. In-memory rate limits are per process and reset on restart. Behind a proxy, an incorrect trust setting can group clients or allow spoofed IPs, so enforce client-aware limits at a verified edge. Secure, HTTP-only, SameSite=Strict cookies and exact-origin checks require the frontend and API to share the configured HTTPS origin. Accepted operations are retained without compaction and shared multi-element edits are not atomic. See [security](SECURITY.md) and [collaboration](REALTIME_COLLABORATION.md).
+
+## Release gates and recovery drill
+
+- Configure external probes for `/health` and `/ready`. Alert the on-call owner on persistent readiness failures, elevated HTTP 5xx rates, `collaboration_operation_failed` or `broadcast_authorization_failed`. Check CPU, memory, disk, connection limits and replication lag during a representative staging workload. Choose thresholds against an agreed latency and availability budget.
+- Schedule encrypted, access-controlled backups for all application collections at a consistent point in time. Confirm retention and recovery objectives with the owner. A successful backup job alone does not establish recoverability.
+- Restore a backup into an isolated environment with outbound access restricted. Keep production sessions and secrets out of the exercise. Invalidate restored sessions before anyone signs in. Check indexes, sample board revision numbers, membership roles and accepted operation sequences. Verify one authorized edit and one denied operation using test accounts. Record the recovery duration and the newest recoverable commit time.
+- If a release regresses, stop admission, allow active writes to drain and roll back to the previously verified application artifact if its schema is compatible. Verify readiness and reconnect two clients. Avoid overwriting a live database with an older backup during an application rollback.
+
+These are operator steps. No external monitoring, backup policy or hosted deployment is provisioned by the repository.

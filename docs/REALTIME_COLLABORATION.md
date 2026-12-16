@@ -49,6 +49,10 @@ Cursors are ephemeral world coordinates, throttled on both client and server. Th
 
 ## Limitations and operations
 
+The client remembers the highest observed sequence while the initial snapshot or a resync is pending. An older snapshot triggers a fresh request before the client replays its offline queue. This also handles duplicate notifications that arrive before the first snapshot without buffering their payloads.
+
+Each server process orders writes and fan-out per board. Failure of one operation leaves the next eligible to run. The server checks live sessions and board memberships with two batched queries per delivery, retaining no authorization cache between deliveries. Cursor updates share a 50 ms room interval and retain the most recent coordinate per socket. Disconnecting removes the socket identity. The next join rebuilds presence from authorized connections.
+
 This is optimistic per-element version checking, not a CRDT. Simultaneous edits to different elements can both succeed. Concurrent edits to the same element do not merge; the rejected payload is retained locally for manual review. A multi-element gesture produces separate operations and is not atomic as a group. Collaborative undo is per acknowledged element in the current editor session. Reordering, grouping and background settings are not synchronized by the shared editor. Arrow bindings and multi-element changes can therefore temporarily pass through intermediate states.
 
 The current server uses an in-process Socket.IO room registry and must run as a single instance. MongoDB must be a replica set with the indexes from `npm run db:index --workspace @sketchboard/server`. Operations remain stored for idempotency and replay, so production needs a retention/compaction policy that preserves duplicate detection. The entire scene is read when joining or resynchronizing; large boards are constrained by MongoDB's document limit. A board's element-version history is limited to 25,000 distinct IDs.

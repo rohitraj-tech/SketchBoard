@@ -81,3 +81,9 @@ Serve the production frontend, API and Socket.IO from one Express origin to matc
 ## Test runner reliability
 
 Use Vitest 4.1.12 with the existing Vite 6 toolchain. Serialize test files so the two disposable MongoDB replica sets do not start concurrently. This trades test throughput for lower peak resource use. The database tests still run competing writes inside a single test.
+
+## Shared-board recovery and contention
+
+Track the highest observed operation sequence while joining. This bounds pre-snapshot memory and avoids exposing an outdated snapshot. A busy board can require another snapshot round trip.
+
+The single server waits for each board write and its broadcast before starting the next write on that board. This reduces contention on the shared revision counter and keeps delivery ordered. Recipient checks use two indexed queries per batch without a cross-event permission cache. A room retains only the latest cursor per socket during each 50 ms interval. These are single-instance decisions. MongoDB transactions remain the source of truth.

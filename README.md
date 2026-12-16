@@ -70,6 +70,8 @@ The Vitest/Supertest integration tests use an isolated MongoDB replica set and m
 
 ## Measured performance
 
+In two [local collaboration bursts](docs/TESTING.md#collaboration-load-test), 110 authenticated Socket.IO clients on one board each received all 110 committed operation IDs and 109 peer cursors. Edit acknowledgement p95 was 2.76 s and 6.31 s. This measures a short, simultaneous burst on one machine. Sustained capacity on production infrastructure remains unverified.
+
 In a paired synthetic Chrome run on an AMD Ryzen 7 4800H, warm CPU submission p95 for 500 / 2,000 / 5,000 distributed rectangles was **0.2 / 0.2 / 0.2 ms** with culling versus **1.0 / 3.6 / 9.7 ms** without; 55 rectangles were painted in each fixture. These are not end-to-end or GPU measurements. Cold builds and real-world interactions can be slower; methodology and limitations are in [PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Security and limitations
@@ -83,5 +85,7 @@ The server currently requires a single Socket.IO instance; rate limiting is per 
 Potential future work includes stronger multi-instance coordination and rate limiting, operation retention and compaction, independently evaluated diagnostics, account recovery, and broader device/browser performance validation. These are not implemented promises.
 
 ## Documentation
+
+Start with [System design](docs/SYSTEM_DESIGN.md) for the edit lifecycle, failure handling and scaling constraints.
 
 [Architecture](docs/ARCHITECTURE.md) · [Drawing engine](docs/DRAWING_ENGINE.md) · [Collaboration](docs/REALTIME_COLLABORATION.md) · [API](docs/API.md) · [Database](docs/DATABASE_DESIGN.md) · [SafeCanvas](docs/SAFECANVAS.md) · [Diagram Doctor](docs/DIAGRAM_DOCTOR.md) · [Performance](docs/PERFORMANCE.md) · [Security](docs/SECURITY.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Decisions](docs/DECISIONS.md) · [Progress](docs/PROGRESS.md)

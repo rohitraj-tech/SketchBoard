@@ -23,3 +23,15 @@ The SVG representation included an unescaped ampersand from the starter map's la
 ## Shared board connection rejected during local development
 
 Some same-origin polling requests omitted the Origin header required by the socket handshake policy. Collaboration now uses WebSocket transport, where the browser sends the Origin header, and checks it against the configured frontend origin. The two-browser collaboration test exercises the Vite WebSocket proxy.
+
+## A newly joined board is missing the latest edit
+
+A committed event can arrive after subscription but before an older snapshot. Previously the client discarded the event if no baseline existed. It now remembers the highest sequence seen and requests another snapshot if necessary. The regression in `apps/web/src/collaboration/connection.test.ts` drives both message orders without relying on network timing. Repeated resynchronization warrants checking snapshot age and the database connection.
+
+## Production startup logs TransactionTopologyError
+
+The database accepted a connection but did not report a transaction-capable topology. Configure a replica set or a compatible sharded deployment, verify its primary and indexes, then retry. The process refuses production traffic before opening its HTTP port. Development still allows a standalone connection, but board transactions require a replica set.
+
+## Slow acknowledgements when many editors join one room
+
+The original server checked each recipient sequentially and launched competing transactions on the same board. The current server batches recipient checks, coalesces cursors and orders writes per board. Use `npm run test:load` to reproduce the local burst. If delivery checks fail, inspect `broadcast_authorization_failed` and database health. Never log raw cookies or document contents.

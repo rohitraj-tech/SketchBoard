@@ -21,6 +21,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      # Include CI tooling as well as runtime packages in the advisory check.
+      - name: Check locked dependencies for high and critical advisories
+        run: npm audit --audit-level=high
+
       # Keep each quality gate explicit so CI failures point to the right remediation.
       - name: Lint
         run: npm run lint

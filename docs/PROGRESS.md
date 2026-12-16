@@ -89,3 +89,11 @@ Verification: 76 Vitest/Supertest tests, a local production smoke test, and a on
 ## Release checks — test tooling
 
 Upgraded Vitest and serialized test files. Two consecutive default runs passed all 76 existing tests on Windows with Node 24.13.1. Both online npm audits reported zero findings for the updated lockfile. This does not establish the cause of earlier intermittent MongoDB startup failures.
+
+## Release checks — collaboration and database startup
+
+Reproduced and fixed a stale first snapshot in a controlled client test. Added reconnect and gap regressions, per-board write ordering, batched authorization, cursor coalescing, production database topology checks and a repeatable [110-client load test](TESTING.md#collaboration-load-test).
+
+All 82 Vitest and integration tests passed in the final full run. A previous MongoDB startup exited with code 48 and skipped six tests. Those six also passed separately. The cause of the startup failure is unconfirmed. All 49 tracked Chrome tests passed alongside an additional local verification. The production build and local smoke test passed. Both final 110-client bursts delivered every expected operation ID to every client. Acknowledgement p95 varied between 2.76 and 6.31 seconds.
+
+The service remains single-instance. Hosted deployment, external monitoring, backup restoration and sustained staging load still need verification.
