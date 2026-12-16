@@ -87,3 +87,9 @@ Use Vitest 4.1.12 with the existing Vite 6 toolchain. Serialize test files so th
 Track the highest observed operation sequence while joining. This bounds pre-snapshot memory and avoids exposing an outdated snapshot. A busy board can require another snapshot round trip.
 
 The single server waits for each board write and its broadcast before starting the next write on that board. This reduces contention on the shared revision counter and keeps delivery ordered. Recipient checks use two indexed queries per batch without a cross-event permission cache. A room retains only the latest cursor per socket during each 50 ms interval. These are single-instance decisions. MongoDB transactions remain the source of truth.
+
+## Local staging and sustained load
+
+Smoke and sustained checks share one release launcher. Each invocation creates a new replica set, generates a signing key, runs the compiled index migration and starts the production entry point in a separate process on loopback. Load generation uses distinct pre-seeded sessions so it measures the authenticated collaboration path without relaxing HTTP rate limits. Deployment credentials and an external target are deliberately absent.
+
+The sustained profile schedules writes against a monotonic clock and reports the worst scheduling delay. A sender that waited for acknowledgements would silently reduce offered traffic when the server slowed down. The simultaneous burst remains a separate scenario. Manual CI runs include the longer profile.

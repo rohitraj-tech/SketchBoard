@@ -32,3 +32,22 @@ The test checks that each observer receives all 110 sequence-to-operation ID pai
 | Same implementation, run 2                                  | 1,176 ms |            6,312 ms |         6,545 ms |
 
 These are individual observations on Node 24.13.1. The original run overlapped a typecheck. The machine was shared, background activity varied, and these timings do not establish a controlled speedup. The generator and server run in one process. The test excludes HTTP login, network distance, browsers, IndexedDB, TLS and sustained traffic. A 110-user production capacity guarantee would require a separate staging test under a representative workload and agreed latency targets.
+
+## Sustained collaboration
+
+Use `npm run verify:staging` for a fresh build, production smoke test and sustained load. After a successful build, `npm run test:sustained` repeats only the workload. The manual Continuous Integration workflow runs it after the smoke test. Normal pushes still run the shorter checks.
+
+The compiled server runs in a separate process on the same machine as the generator. Each of 110 authenticated clients inserts one rectangle on a shared board and moves it nine times. One edit and one cursor update are scheduled every 100 ms across the whole room. Each client therefore edits every 11 seconds. Absolute send deadlines keep the target rate independent of acknowledgement speed. A delayed sender can catch up with a short burst. The report includes the largest delay and the largest count of unacknowledged operations.
+
+For each edit the harness measures time from actual send to author acknowledgement and time until the last of the 110 clients observes it. Timings use the nearest-rank 95th percentile across 1,100 edits. They exclude rendering and browser storage. Each receiver checks contiguous sequences and operation IDs against persisted history. The test checks the final revision, payloads, element versions and scene order, fails on conflicts or disconnects and probes readiness after each round.
+
+The client cookies use disposable pre-seeded accounts. Only the smoke test uses HTTP registration. These checks do not measure TLS, external network latency, hosted database limits, concurrent logins, sustained pointer movement or 110 active browsers. The burst scenario above remains useful for simultaneous edits.
+
+### Local staging observations
+
+| Windows, Node 24.13.1            | Join p95 |  ACK p95 | All clients p95 | Peak pending | Max scheduling delay | Completion |
+| -------------------------------- | -------: | -------: | --------------: | -----------: | -------------------: | ---------: |
+| First sustained run              | 1,215 ms | 1,297 ms |        1,332 ms |           16 |               160 ms |  110.801 s |
+| Fresh build via `verify:staging` |   804 ms |    38 ms |           57 ms |            1 |                16 ms |  109.967 s |
+
+Both runs passed all ten readiness probes. Each run verified 121,000 client observations of the 1,100 edits, recorded 119,900 peer cursor deliveries and matched the final scene with the ordered operation history. The second run followed a harness refactor and used the release migration alone for indexes. The server code and target rate were the same. The machine was shared and the cause of latency variation was not isolated. Neither result predicts hosted latency.

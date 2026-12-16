@@ -18,6 +18,11 @@ describe('GET /health', () => {
 });
 
 describe('validateEnvironment', () => {
+  it('supports loopback staging without changing the default container listener', () => {
+    expect(validateEnvironment({}).BIND_HOST).toBe('0.0.0.0');
+    expect(validateEnvironment({ BIND_HOST: '127.0.0.1' }).BIND_HOST).toBe('127.0.0.1');
+    expect(() => validateEnvironment({ BIND_HOST: 'invalid' })).toThrow(EnvironmentValidationError);
+  });
   it('rejects a port outside the TCP range with a useful typed error', () => {
     expect(() => validateEnvironment({ PORT: '70000' })).toThrow(EnvironmentValidationError);
   });

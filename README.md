@@ -47,6 +47,7 @@ On Windows PowerShell use `Copy-Item .env.example .env`. Start a local replica s
 | ------------------ | ----------------------- | ------------------------------------------------------------------------ |
 | `NODE_ENV`         | `development`           | Set `production`.                                                        |
 | `PORT`             | `3001`                  | HTTP listener port supplied by the host.                                 |
+| `BIND_HOST`        | `127.0.0.1` in example  | Use `0.0.0.0` for container ingress (default when unset).                |
 | `MONGODB_URI`      | local MongoDB           | Required private replica-set connection URI.                             |
 | `JWT_SECRET`       | random per process      | Required private random secret, at least 32 characters.                  |
 | `FRONTEND_ORIGIN`  | `http://localhost:5173` | Exact public HTTPS origin, without a trailing slash.                     |
@@ -55,6 +56,8 @@ On Windows PowerShell use `Copy-Item .env.example .env`. Start a local replica s
 Build with `npm run build`, create database indexes with `node apps/server/dist/config/createIndexes.js`, then run `npm start`. The production server serves the built frontend, API and WebSocket on one origin. Full hosting instructions and limitations are in [deployment](docs/DEPLOYMENT.md).
 
 ## Quality checks
+
+Run `npm run verify:staging` to build the application, smoke-test the compiled server and run a [sustained collaboration check](docs/TESTING.md#sustained-collaboration) on loopback. It creates disposable databases and never targets hosted users.
 
 ```sh
 npm run format:check

@@ -101,3 +101,9 @@ The service remains single-instance. Hosted deployment, external monitoring, bac
 ## Staging checks — paste after deletion
 
 Reproduced the selection failure from CI run 49865662264 by holding an IndexedDB transaction open. The editor now defers a pending paste until the exact deletion commits. All three selection tests passed twice in local Chrome after the fix.
+
+## Staging checks — sustained collaboration
+
+Added `npm run verify:staging`, isolated loopback binding and a manual CI load step. Both [local sustained runs](TESTING.md#local-staging-observations) delivered 1,100 ordered edits to 110 clients, with ten successful readiness checks per run. Acknowledgement p95 varied from 38 to 1,297 ms. The simultaneous 110-edit burst also passed. All 83 Vitest and integration tests, formatting, lint, typechecking, the production build, smoke test and online dependency audit passed locally.
+
+No hosted environment was deployed. A representative external workload, TLS, backup recovery and monitoring remain unverified.

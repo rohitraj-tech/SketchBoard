@@ -1,30 +1,24 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { io, type Socket } from 'socket.io-client';
 import type {
+  BoardOperation,
   ClientToServerEvents,
   ServerToClientEvents,
   CommittedOperation,
 } from '@sketchboard/shared';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { environment } from '../src/config/environment.js';
 import { AuthSession, Board, User, Membership, AcceptedOperation } from '../src/models/index.js';
 import { accessToken } from '../src/middleware/security.js';
-import { attachRealtime } from '../src/realtime/socket.js';
 
 const users = 110;
 const timeoutMs = 60_000;
-type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
+export type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 // Use one account and revocable session per connection. Direct seeding keeps HTTP
 // registration limits intact and isolates the cost of the real WebSocket path.
 async function seedRoom() {
-  await Promise.all(
-    [AuthSession, Board, User, Membership, AcceptedOperation].map((model) => model.createIndexes()),
-  );
   const accounts = await User.insertMany(
     Array.from({ length: users }, (_, i) => ({
       email: 'load' + i + '@example.test',
@@ -53,12 +47,76 @@ async function seedRoom() {
   return { boardId: String(board._id), sessions };
 }
 
-function p95(samples: number[]) {
-  assert.equal(samples.length, users);
+function p95(samples: number[], count: number) {
+  assert.equal(samples.length, count);
   return Math.round(samples.toSorted((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1]!);
 }
 
-async function exercise(base: string, clients: Client[]) {
+type EditSample = { start: number; operation: BoardOperation; deliveries: number };
+
+// Each client owns a single rectangle. The first round inserts it, then the
+// version and position both advance once per round without intentional conflicts.
+function rectangleEdit(boardId: string, i: number, version: number): BoardOperation {
+  const x = i + version,
+    y = i - version;
+  const elementId = 'rect-' + i;
+  return {
+    operationId: randomUUID(),
+    boardId,
+    elementId,
+    expectedVersion: version,
+    kind: 'put',
+    element: { id: elementId, kind: 'rectangle', start: { x, y }, end: { x: x + 5, y: y + 5 } },
+  };
+}
+
+async function verifyHistory(
+  boardId: string,
+  rounds: number,
+  sent: Map<string, EditSample>,
+  seen: Map<number, string>[],
+) {
+  const total = users * rounds;
+  // Reconstruct z-order from committed insertions. Updating the same key in
+  // a Map preserves its first position, matching the server's replacement rule.
+  const history = await AcceptedOperation.find({ boardId }).sort({ sequence: 1 }).lean();
+  const board = await Board.findById(boardId).lean();
+  assert.equal(board?.revision, total);
+  assert.equal(history.length, total);
+  const finalScene = new Map<string, BoardOperation['element']>();
+  for (const entry of history) {
+    const expected = sent.get(entry.operationId)?.operation;
+    assert(expected);
+    assert.deepEqual(entry.payload.operation, expected);
+    assert.equal(entry.payload.elementVersion, expected.expectedVersion + 1);
+    finalScene.set(expected.elementId, expected.element);
+    for (const events of seen) assert.equal(events.get(entry.sequence), entry.operationId);
+  }
+  assert.equal(finalScene.size, users);
+  assert.deepEqual(board?.scene.elements, [...finalScene.values()]);
+  assert.deepEqual(
+    board?.elementVersions,
+    Object.fromEntries([...finalScene.keys()].map((id) => [id, rounds])),
+  );
+}
+
+/** The burst and sustained profiles share the same session, fan-out and durability checks. */
+export async function exercise(
+  base: string,
+  clients: Client[],
+  profile: 'burst' | 'sustained' = 'burst',
+) {
+  const rounds = profile === 'burst' ? 1 : 10;
+  const intervalMs = profile === 'burst' ? 0 : 100;
+  const total = users * rounds;
+  // In sustained mode the release migration owns index creation.
+  if (profile === 'burst') {
+    await Promise.all(
+      [AuthSession, Board, User, Membership, AcceptedOperation].map((model) =>
+        model.createIndexes(),
+      ),
+    );
+  }
   const { boardId, sessions } = await seedRoom();
   const joinTimes: number[] = [],
     ackTimes: number[] = [];
@@ -74,7 +132,10 @@ async function exercise(base: string, clients: Client[]) {
     }
     assert.deepEqual(failures, [], phase + ' failed: ' + failures.slice(0, 3).join(', '));
   }
-  const sent = new Map<string, number>();
+  const sent = new Map<string, EditSample>();
+  const allPeersMs: number[] = [];
+  const acknowledged = new Set<string>();
+  let cursorDeliveries = 0;
   sessions.forEach((session, i) => {
     const client: Client = io(base, {
       transports: ['websocket'],
@@ -100,90 +161,93 @@ async function exercise(base: string, clients: Client[]) {
       if (event.participants.length === users) present.add(i);
     });
     client.on('cursor:update', (event) => {
-      if (event.participant) cursors[i]!.add(event.participant.id);
+      if (event.participant) {
+        cursors[i]!.add(event.participant.id);
+        cursorDeliveries++;
+      }
     });
     const record = (event: CommittedOperation) => {
-      seen[i]!.set(event.sequence, event.operation.operationId);
+      const id = event.operation.operationId;
+      const sample = sent.get(id);
+      if (!sample || seen[i]!.has(event.sequence) || event.sequence !== seen[i]!.size + 1) {
+        failures.push('unknown, duplicate or out-of-order delivery');
+        return;
+      }
+      seen[i]!.set(event.sequence, id);
+      if (++sample.deliveries === users) allPeersMs.push(performance.now() - sample.start);
     };
     client.on('board:operation', record);
     client.on('board:ack', (event) => {
       const started = sent.get(event.operation.operationId);
-      if (started === undefined || event.operation.elementId !== 'rect-' + i)
+      if (
+        !started ||
+        acknowledged.has(event.operation.operationId) ||
+        event.operation.elementId !== 'rect-' + i
+      )
         failures.push('unexpected ack');
-      else ackTimes.push(performance.now() - started);
+      else {
+        acknowledged.add(event.operation.operationId);
+        ackTimes.push(performance.now() - started.start);
+      }
       record(event);
     });
     client.connect();
   });
   await waitFor('join', () => joinTimes.length === users && present.size === users);
+  // Use absolute deadlines, independent of acknowledgement speed. Waiting for
+  // each reply before sending would hide a growing backlog under load.
   const start = performance.now();
-  clients.forEach((client, i) => {
-    client.emit('cursor:update', { boardId, x: i, y: i });
-    const operationId = randomUUID(),
-      elementId = 'rect-' + i;
-    sent.set(operationId, performance.now());
-    client.emit('board:operation', {
-      operationId,
-      boardId,
-      elementId,
-      kind: 'put',
-      expectedVersion: 0,
-      element: {
-        id: elementId,
-        kind: 'rectangle',
-        start: { x: i, y: i },
-        end: { x: i + 5, y: i + 5 },
-      },
-    });
-  });
+  let maxPending = 0;
+  let maxScheduleLagMs = 0;
+  let probes = 0;
+  for (let index = 0; index < total; index++) {
+    const due = start + index * intervalMs;
+    if (due > performance.now()) await delay(due - performance.now());
+    if (failures.length) throw Error('During load: ' + failures[0]);
+    const i = index % users;
+    const version = Math.floor(index / users);
+    const client = clients[i]!;
+    const operation = rectangleEdit(boardId, i, version);
+    const now = performance.now();
+    maxScheduleLagMs = Math.max(maxScheduleLagMs, now - due);
+    sent.set(operation.operationId, { start: now, operation, deliveries: 0 });
+    client.emit('cursor:update', { boardId, x: i + version, y: i - version });
+    client.emit('board:operation', operation);
+    maxPending = Math.max(maxPending, sent.size - acknowledged.size);
+    if (profile === 'sustained' && i === users - 1) {
+      const response = await fetch(base + '/ready', { signal: AbortSignal.timeout(5000) });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { status: 'ready', database: 'connected' });
+      probes++;
+      console.info({ round: version + 1, sent: sent.size, acknowledged: acknowledged.size });
+    }
+  }
   await waitFor(
     'broadcast',
     () =>
-      ackTimes.length === users &&
-      seen.every((events) => events.size === users) &&
+      acknowledged.size === total &&
+      allPeersMs.length === total &&
       cursors.every((ids) => ids.size === users - 1),
   );
   const elapsed = Math.round(performance.now() - start);
-  // Compare every observer with durable database order, independent of delivery order.
-  const history = await AcceptedOperation.find({ boardId }).sort({ sequence: 1 }).lean();
-  const board = await Board.findById(boardId).lean();
-  assert.equal(board?.revision, users);
-  assert.equal(history.length, users);
-  assert.deepEqual(
-    board?.scene.elements,
-    history.map((entry) => entry.payload.operation.element),
-  );
-  for (const events of seen)
-    for (const entry of history) assert.equal(events.get(entry.sequence), entry.operationId);
+
+  await verifyHistory(boardId, rounds, sent, seen);
   assert.deepEqual(failures, []);
   console.info({
+    profile,
     users,
-    joinP95Ms: p95(joinTimes),
-    ackP95Ms: p95(ackTimes),
+    rounds,
+    intervalMs,
+    total,
+    probes,
+    joinP95Ms: p95(joinTimes, users),
+    ackP95Ms: p95(ackTimes, total),
+    allClientsP95Ms: p95(allPeersMs, total),
     broadcastCompleteMs: elapsed,
-    verifiedSequencesPerClient: users,
+    maxPending,
+    maxScheduleLagMs: Math.round(maxScheduleLagMs),
+    verifiedSequencesPerClient: total,
     cursorsPerClient: users - 1,
+    cursorDeliveries,
   });
-}
-
-// Never load-test a configured URI or remote host. Both endpoints are disposable.
-const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
-const clients: Client[] = [];
-const http = createServer();
-const realtime = attachRealtime(http);
-try {
-  await connectDatabase(mongo.getUri());
-  await new Promise<void>((resolve, reject) => {
-    http.once('error', reject);
-    http.listen(0, '127.0.0.1', resolve);
-  });
-  const address = http.address();
-  assert(address && typeof address !== 'string');
-  await exercise('http://127.0.0.1:' + address.port, clients);
-} finally {
-  for (const client of clients) client.disconnect();
-  await realtime.close();
-  await realtime.drainWrites();
-  await disconnectDatabase();
-  await mongo.stop();
 }

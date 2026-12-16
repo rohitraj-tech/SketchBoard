@@ -1,6 +1,7 @@
 name: Continuous Integration
 
 on:
+  workflow_dispatch:
   push:
     branches: ['**']
   pull_request:
@@ -43,6 +44,13 @@ jobs:
 
       - name: Verify production server and WebSocket
         run: node scripts/verify-production.mjs
+
+      # A manual run exercises the compiled service with an isolated replica set.
+      # Keep the two-minute workload off the normal pull request path.
+      - name: Verify sustained collaboration on loopback
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run test:sustained
+        timeout-minutes: 8
 
       - run: npx playwright install --with-deps chromium
       # A single worker avoids concurrent replica-set and browser resource spikes.

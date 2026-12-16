@@ -20,7 +20,9 @@
     "format:check": "prettier . --check",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
-    "test:load": "tsx apps/server/test/load.ts",
+    "test:load": "tsx apps/server/test/burst.ts",
+    "test:sustained": "tsx apps/server/test/sustained.ts",
+    "verify:staging": "npm run build && node scripts/verify-production.mjs && npm run test:sustained",
     "test:ui": "playwright test",
     "test:watch": "vitest"
   },

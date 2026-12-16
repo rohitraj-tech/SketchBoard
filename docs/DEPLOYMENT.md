@@ -31,3 +31,11 @@ For Render, use the repository root, Node 24, build command `npm ci && npm run b
 - If a release regresses, stop admission, allow active writes to drain and roll back to the previously verified application artifact if its schema is compatible. Verify readiness and reconnect two clients. Avoid overwriting a live database with an older backup during an application rollback.
 
 These are operator steps. No external monitoring, backup policy or hosted deployment is provisioned by the repository.
+
+## Local staging rehearsal
+
+From the repository root, run `npm ci` and `npm run verify:staging` with Node 24. The command builds the release, checks the frontend, cookie attributes, API and WebSocket join, then tests repeated collaborative edits. Both phases use temporary replica sets and loopback-only processes that stop on completion. The HTTPS origin is a test header. The transport on loopback is plain HTTP and WebSocket. See [testing](TESTING.md#sustained-collaboration) for scope and measured results.
+
+Use `BIND_HOST=127.0.0.1` for a private local listener. A container receiving traffic through an external proxy normally needs `BIND_HOST=0.0.0.0`, the default when omitted. Never copy the test origin, temporary signing key or in-memory URI into a deployed service.
+
+A hosted rehearsal requires an authorized hosting workspace, a staging-only replica set with restricted access and a separate HTTPS origin. Provision these independently of production, run the index migration, and verify TLS, browser cookies, two-client reconnect, backups and alerts before accepting production users.

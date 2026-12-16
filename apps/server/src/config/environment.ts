@@ -22,6 +22,8 @@ if (existsSync(environmentFilePath)) {
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  // Local release checks must not expose their disposable test accounts on the LAN.
+  BIND_HOST: z.enum(['127.0.0.1', '0.0.0.0']).default('0.0.0.0'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(32).optional(),
