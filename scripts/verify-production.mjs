@@ -2,8 +2,10 @@ import console from 'node:console';
 import { setTimeout, clearTimeout } from 'node:timers';
 import { io } from 'socket.io-client';
 import { withLocalRelease } from '../apps/server/test/localRelease.ts';
+import { probeService } from '../apps/server/src/operations/probe.ts';
 
 await withLocalRelease(async ({ base, origin }) => {
+  await probeService(base);
   const page = await globalThis.fetch(base + '/');
   if (!page.ok || !(await page.text()).includes('<div id="root">'))
     throw Error('Production frontend was not served.');

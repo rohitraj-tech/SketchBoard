@@ -1,0 +1,31 @@
+# Manual, single-instance staging. No secrets or account IDs belong in this file.
+services:
+  - type: web
+    name: sketchboard-staging
+    runtime: node
+    plan: free
+    branch: master
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run build
+    # Free web services lack a separate pre-deploy command. This idempotent
+    # migration creates missing indexes and stops startup on any index error.
+    startCommand: >-
+      export FRONTEND_ORIGIN="$RENDER_EXTERNAL_URL" &&
+      node apps/server/dist/config/createIndexes.js &&
+      exec node apps/server/dist/index.js
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: BIND_HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY_HOPS
+        value: '0'
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: '1'
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false

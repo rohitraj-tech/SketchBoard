@@ -34,7 +34,23 @@ export async function disconnectDatabase() {
   await mongoose.disconnect();
   log('info', 'database_closed');
 }
-/** Keep liveness independent from transient loss of the database connection. */
-export function databaseReady() {
-  return mongoose.connection.readyState === 1;
+let pendingProbe: Promise<boolean> | undefined;
+/** Connection state can lag a network failure. Share an in-flight bounded ping
+ * across simultaneous probes, then discard the result so recovery is visible. */
+export async function databaseReady() {
+  const { db, readyState } = mongoose.connection;
+  if (!db || readyState !== 1) return false;
+  pendingProbe ??= db
+    .command({ ping: 1 }, { timeoutMS: 1500 })
+    .then((result) => result.ok === 1)
+    .catch((error: unknown) => {
+      log('warn', 'database_probe_failed', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+      return false;
+    })
+    .finally(() => {
+      pendingProbe = undefined;
+    });
+  return pendingProbe;
 }

@@ -39,3 +39,21 @@ From the repository root, run `npm ci` and `npm run verify:staging` with Node 24
 Use `BIND_HOST=127.0.0.1` for a private local listener. A container receiving traffic through an external proxy normally needs `BIND_HOST=0.0.0.0`, the default when omitted. Never copy the test origin, temporary signing key or in-memory URI into a deployed service.
 
 A hosted rehearsal requires an authorized hosting workspace, a staging-only replica set with restricted access and a separate HTTPS origin. Provision these independently of production, run the index migration, and verify TLS, browser cookies, two-client reconnect, backups and alerts before accepting production users.
+
+## Optional Render staging Blueprint
+
+[render.yaml](../render.yaml) describes a single free Node web service on `master`. Creating a Blueprint is an explicit operator action. Review [Render's free limits](https://render.com/docs/free) and workspace spending controls first. Free instances can sleep after 15 minutes of inactivity and their files are ephemeral. Bandwidth and build usage can incur costs. Do not use this configuration as a production capacity commitment.
+
+1. Use an authorized staging workspace and a separate empty replica-set database. Restrict network access to the service and operator egress addresses. Keep real user data out of public staging. The app permits registration, so use a private staging network or access control at the edge when required.
+2. Import this repository as a [Render Blueprint](https://render.com/docs/blueprint-spec). Confirm the free plan and explicitly approve the initial deployment. Supply the database URI including a database name in the private `MONGODB_URI` prompt. Never enter this URI in a commit, chat or Actions variable.
+3. Render generates the JWT key. The launch command takes the HTTPS origin from [RENDER_EXTERNAL_URL](https://render.com/docs/environment-variables). This assumes the default Render hostname. To use a custom domain, configure its exact HTTPS origin and update the probe allowlist first.
+4. The staging launch command runs the idempotent index migration before opening the HTTP listener. Staging credentials therefore need index creation privileges. Use a separate migration identity and the normal `npm start` entry point in production. Keep proxy trust at zero until forwarding behavior is verified. Automatic code deploys are disabled, so explicitly deploy each verified revision.
+5. Verify the deployed commit, run the monitor, sign in from two browser profiles and test sharing, disconnect and reconnect. Do not run the local load generator against hosted services.
+
+### Staging health checks
+
+Set the non-secret GitHub Actions repository variable `STAGING_ORIGIN` to the exact HTTPS Render origin, without a trailing slash. Run **Staging health** manually in Actions, or set the same environment variable locally and run `npm run monitor:staging` under Node 24. The probe refuses redirects. It verifies both HTTP status and JSON identity, then retries once after 75 seconds to accommodate cold starts. The readiness handler shares concurrent database pings and limits each ping to 1.5 seconds. A ping failure returns 503 while process liveness remains independent.
+
+Only after reviewing usage limits, set `STAGING_MONITOR_ENABLED=true` to enable the scheduled probe at minute 23 of each UTC hour. Remove the variable to stop scheduled requests. Workflow failures appear in Actions. Configure and test notification delivery separately. This low-frequency check can wake the free service and does not verify authenticated WebSockets or replace production alerting.
+
+Use the [backup and restore procedure](DATABASE_DESIGN.md#encrypted-staging-backups) from a trusted operator machine. Never store archives on the Render instance.

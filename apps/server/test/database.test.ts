@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import {
@@ -110,6 +110,22 @@ describe('MongoDB data boundaries', () => {
     expect(after?.revision).toBe(0);
     expect(after?.scene.elements).toEqual([]);
     expect(await AcceptedOperation.countDocuments({ boardId: board._id })).toBe(1);
+  });
+  it('reports temporary ping failure without disclosing details and recovers on the next probe', async () => {
+    const app = createApp();
+    const command = vi
+      .spyOn(mongoose.connection.db!, 'command')
+      .mockRejectedValueOnce(Error('private connection details'));
+    try {
+      const failed = await request(app).get('/ready');
+      expect(failed.status).toBe(503);
+      expect(failed.headers['cache-control']).toBe('no-store');
+      expect(failed.body).toEqual({ status: 'unavailable', database: 'disconnected' });
+      expect((await request(app).get('/health')).status).toBe(200);
+      expect((await request(app).get('/ready')).status).toBe(200);
+    } finally {
+      command.mockRestore();
+    }
   });
   it('reports readiness when connected', async () => {
     await requireTransactionTopology();

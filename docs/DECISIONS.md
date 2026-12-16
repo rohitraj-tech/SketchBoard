@@ -93,3 +93,9 @@ The single server waits for each board write and its broadcast before starting t
 Smoke and sustained checks share one release launcher. Each invocation creates a new replica set, generates a signing key, runs the compiled index migration and starts the production entry point in a separate process on loopback. Load generation uses distinct pre-seeded sessions so it measures the authenticated collaboration path without relaxing HTTP rate limits. Deployment credentials and an external target are deliberately absent.
 
 The sustained profile schedules writes against a monotonic clock and reports the worst scheduling delay. A sender that waited for acknowledgements would silently reduce offered traffic when the server slowed down. The simultaneous burst remains a separate scenario. Manual CI runs include the longer profile.
+
+## Cloud staging and recovery
+
+Use an optional single-process Render Blueprint with manual deployments. Keep external probes opt-in to avoid unexpectedly waking a sleeping service. The database readiness endpoint uses a bounded live ping shared by concurrent requests, while liveness stays independent of database health.
+
+For small staging datasets, use a separate operator process with an explicit source or restore URI and a dedicated archive key. A single snapshot prevents a mixture of board and operation versions. Exclude sessions, refuse nonempty restore targets and require a new database name. Keep the 8 MiB limit explicit so an in-memory utility cannot be mistaken for a general production backup system.

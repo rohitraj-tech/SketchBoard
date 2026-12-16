@@ -9,14 +9,17 @@ export const health: RequestHandler = (_request, response) => {
     service: 'sketchboard-server',
     timestamp: new Date().toISOString(),
   };
-  response.json(status);
+  response.set('Cache-Control', 'no-store').json(status);
 };
 /** Readiness only becomes healthy after MongoDB is connected. */
-export const readiness: RequestHandler = (_request, response) => {
-  const ready = databaseReady();
+export const readiness: RequestHandler = async (_request, response) => {
+  const ready = await databaseReady();
   const status: ReadinessStatus = {
     status: ready ? 'ready' : 'unavailable',
     database: ready ? 'connected' : 'disconnected',
   };
-  response.status(ready ? 200 : 503).json(status);
+  response
+    .set('Cache-Control', 'no-store')
+    .status(ready ? 200 : 503)
+    .json(status);
 };

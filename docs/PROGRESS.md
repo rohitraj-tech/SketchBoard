@@ -107,3 +107,9 @@ Reproduced the selection failure from CI run 49865662264 by holding an IndexedDB
 Added `npm run verify:staging`, isolated loopback binding and a manual CI load step. Both [local sustained runs](TESTING.md#local-staging-observations) delivered 1,100 ordered edits to 110 clients, with ten successful readiness checks per run. Acknowledgement p95 varied from 38 to 1,297 ms. The simultaneous 110-edit burst also passed. All 83 Vitest and integration tests, formatting, lint, typechecking, the production build, smoke test and online dependency audit passed locally.
 
 No hosted environment was deployed. A representative external workload, TLS, backup recovery and monitoring remain unverified.
+
+## Staging operations and backup recovery
+
+Added a schema-validated Render Blueprint, a manual or opt-in hourly health workflow, bounded live database readiness checks and an encrypted archive CLI for small staging databases. The local restore drill verified data integrity, permission enforcement, index creation, deduplication, session exclusion and rejection of corrupted files and incorrect keys.
+
+All 88 local tests passed, along with lint, strict typechecking, the production build and an isolated smoke test. The [deployment guide](DEPLOYMENT.md#optional-render-staging-blueprint) and [backup runbook](DATABASE_DESIGN.md#encrypted-staging-backups) describe the remaining steps. No cloud account was connected, no hosted resources were provisioned, and neither external monitoring nor recurring backups are active.

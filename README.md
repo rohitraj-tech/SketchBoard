@@ -57,6 +57,8 @@ Build with `npm run build`, create database indexes with `node apps/server/dist/
 
 ## Quality checks
 
+The [staging guide](docs/DEPLOYMENT.md#optional-render-staging-blueprint) covers the optional Render Blueprint and opt-in health monitor. For small staging databases, follow the [encrypted backup and restore procedure](docs/DATABASE_DESIGN.md#encrypted-staging-backups). No hosted service or backup schedule is created by cloning this repository.
+
 Run `npm run verify:staging` to build the application, smoke-test the compiled server and run a [sustained collaboration check](docs/TESTING.md#sustained-collaboration) on loopback. It creates disposable databases and never targets hosted users.
 
 ```sh

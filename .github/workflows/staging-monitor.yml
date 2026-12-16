@@ -1,0 +1,27 @@
+name: Staging health
+on:
+  workflow_dispatch:
+  schedule:
+    # Opt in explicitly. Even one check can wake an idle staging service.
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: vars.STAGING_MONITOR_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check liveness and database readiness
+        env:
+          STAGING_ORIGIN: ${{ vars.STAGING_ORIGIN }}
+        run: npm run monitor:staging

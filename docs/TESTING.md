@@ -51,3 +51,11 @@ The client cookies use disposable pre-seeded accounts. Only the smoke test uses 
 | Fresh build via `verify:staging` |   804 ms |    38 ms |           57 ms |            1 |                16 ms |  109.967 s |
 
 Both runs passed all ten readiness probes. Each run verified 121,000 client observations of the 1,100 edits, recorded 119,900 peer cursor deliveries and matched the final scene with the ordered operation history. The second run followed a harness refactor and used the release migration alone for indexes. The server code and target rate were the same. The machine was shared and the cause of latency variation was not isolated. Neither result predicts hosted latency.
+
+## Operational checks
+
+With live MongoDB pings enabled, a subsequent Windows run of `npm run test:sustained` passed all ten readiness checks. Each of the 110 clients verified all 1,100 edits. Join p95 was 829 ms, acknowledgement p95 was 37 ms and delivery to all clients took 55 ms at p95. The loopback workload completed in 110.007 s with one pending edit at peak and a maximum scheduling delay of 16 ms.
+
+Run `npm test -- apps/server/test/archive.test.ts apps/server/test/monitor.test.ts apps/server/test/database.test.ts` to verify the archive CLI and readiness failures. The isolated restore drill uses two accounts, one board, one revision and one accepted edit. It checks that incorrect keys and corrupted archives leave the target empty, refuses existing destinations, restores passwords and indexes, rejects a viewer write and deduplicates the original edit before accepting a new owner commit. Sessions must not survive the restore. One Windows run measured 1,522 ms for the restore command including CLI startup. This small fixture cannot establish a recovery objective for a hosted database.
+
+The production smoke test also probes the compiled service over loopback. Hosted probes require a configured staging origin. The GitHub monitor does not receive the database URI or backup key.

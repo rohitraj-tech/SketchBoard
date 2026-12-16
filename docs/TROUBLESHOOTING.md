@@ -39,3 +39,11 @@ The original server checked each recipient sequentially and launched competing t
 ## Pasted selection disappears after deletion
 
 The SafeCanvas checkpoint can still be pending when a keyboard paste reaches the window listener. The previous implementation selected copies even when the locked session ignored the edit. When the deletion completed, synchronization removed those nonexistent IDs. The local editor now intercepts the shortcut during the lock and applies one deferred paste after the canvas receives the committed deletion. An aborted deletion never triggers a paste. The selection regression holds a competing IndexedDB transaction open to reproduce the ordering.
+
+## Staging probe fails
+
+A live process can return 503 from `/ready` if a bounded database ping fails. Check `database_probe_failed`, database reachability and connection limits. A proxy startup page or redirect also fails the JSON probe. Allow the built-in cold-start retry to finish, then verify the configured Render hostname and service logs.
+
+## Restore refuses an archive
+
+Check the key version in the secret manager and verify that the export job finished. A truncated or modified file cannot authenticate. Confirm the restore database is empty and uses the required prefix. If a failed attempt created indexes, use a fresh target. Never clear an existing database to bypass the guard.
