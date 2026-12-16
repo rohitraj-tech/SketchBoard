@@ -47,6 +47,10 @@ export class Collaboration {
   private chain = Promise.resolve();
   private inflight = false;
   private connected = false;
+  // A room subscription starts before the snapshot read completes. Keep a constant-size
+  // lower bound on acceptable snapshots instead of queuing potentially large payloads.
+  private minimumSequence = 0;
+  private awaitingSnapshot = false;
   private disposed = false;
   private inverses = new Map<string, Shape | undefined>();
   private sceneVersions = new WeakMap<Scene, Record<string, number>>();
@@ -83,6 +87,7 @@ export class Collaboration {
     });
     this.socket.on('connect', () => {
       this.connected = true;
+      this.awaitingSnapshot = true;
       this.inflight = false;
       this.update({ status: 'Synchronizing', ready: false });
       this.socket.emit('board:join', { boardId });
@@ -131,13 +136,21 @@ export class Collaboration {
     });
     this.socket.on('board:snapshot', (snapshot) => {
       if (snapshot.boardId !== boardId) return;
+      const connectionId = this.socket.id;
       this.enqueue(async () => {
-        if (this.state.snapshot && snapshot.sequence < this.state.snapshot.sequence) {
-          this.socket.emit('board:resync', { boardId });
+        if (this.disposed || !this.connected || this.socket.id !== connectionId) return;
+        this.awaitingSnapshot = false;
+        if (
+          snapshot.sequence < Math.max(this.minimumSequence, this.state.snapshot?.sequence ?? 0)
+        ) {
+          this.resync();
           return;
         }
         this.state = { ...this.state, snapshot };
         await this.persist();
+        // A reconnect while IndexedDB was writing needs its own authoritative snapshot.
+        // Never drain the queue using a previous connection's snapshot.
+        if (this.disposed || !this.connected || this.socket.id !== connectionId) return;
         this.inflight = false;
         this.update({ status: 'Connected', role: snapshot.role, ready: true });
         this.publish();
@@ -188,8 +201,7 @@ export class Collaboration {
         await this.persist();
         this.inflight = false;
         this.publish();
-        this.update({ status: 'Resynchronizing', ready: false });
-        this.socket.emit('board:resync', { boardId });
+        this.resync();
       });
     });
     window.addEventListener('offline', this.offline);
@@ -248,13 +260,21 @@ export class Collaboration {
       role: base.role,
     });
   }
+  private resync() {
+    if (this.awaitingSnapshot || !this.connected || this.disposed) return;
+    this.awaitingSnapshot = true;
+    this.update({ status: 'Resynchronizing', ready: false });
+    this.socket.emit('board:resync', { boardId: this.boardId });
+  }
   private async receive(event: CommittedOperation) {
     const base = this.state.snapshot;
-    if (!base) return false;
+    // A newer broadcast may precede the very first snapshot or race a reconnect.
+    // The snapshot must cover it before pending edits can safely resume.
+    this.minimumSequence = Math.max(this.minimumSequence, event.sequence);
+    if (!base || this.awaitingSnapshot) return false;
     if (event.sequence <= base.sequence) return true;
     if (event.sequence !== base.sequence + 1) {
-      this.update({ status: 'Resynchronizing', ready: false });
-      this.socket.emit('board:resync', { boardId: this.boardId });
+      this.resync();
       return false;
     }
     this.state = { ...this.state, snapshot: apply(base, event) };
